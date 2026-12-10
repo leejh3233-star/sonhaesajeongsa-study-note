@@ -4,7 +4,7 @@
 // - 요청 본문에는 task(작업 종류)·system·prompt·image만 들어간다.
 // - provider별 응답(JSON)을 파싱해 { result }로 돌려준다.
 // - provider 에러는 상태 코드만 매핑해 짧은 메시지로 돌려준다.
-import { TASK_SCHEMAS } from "./schemas";
+import { TASK_SCHEMAS } from "./schemas.js";
 
 type Provider = "openai" | "anthropic" | "gemini";
 
