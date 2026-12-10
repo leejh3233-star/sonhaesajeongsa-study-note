@@ -11,6 +11,7 @@ import {
   isString,
   usePersistentState,
 } from "./persist";
+import { splitModelAnswer } from "./lib/text";
 
 // 신체손해사정사 2차 — 하루 4과목, 교시마다 90분 논문형(약술형·주관식
 // 풀이형). 매 과목 40점 이상인 사람 중 총득점 순으로 선발예정인원
@@ -27,6 +28,19 @@ export interface SecondTerm {
   subject: string;
   status: "know" | "learning" | "unknown" | "unstudied";
 }
+
+// 첨삭 결과 글자 크기 — 보통 / 크게 / 아주 크게 3단계, 기록에 저장된다
+type EssayFontSize = "normal" | "large" | "xlarge";
+const ESSAY_FONT_CLASS: Record<EssayFontSize, string> = {
+  normal: "text-[15px] leading-[1.9]",
+  large: "text-[18px] leading-[2]",
+  xlarge: "text-[21px] leading-[2.1]",
+};
+const ESSAY_FONT_LABEL: Record<EssayFontSize, string> = {
+  normal: "보통",
+  large: "크게",
+  xlarge: "아주 크게",
+};
 
 const SUBJECT_META: {
   id: SecondSubject;
@@ -659,6 +673,12 @@ export function Second({
     25,
     isFiniteNumber,
   );
+  const [essayFont, setEssayFont] = usePersistentState<EssayFontSize>(
+    "second:essay-font",
+    "normal",
+    isOneOf<EssayFontSize>("normal", "large", "xlarge"),
+  );
+  const essayFontClass = ESSAY_FONT_CLASS[essayFont];
   const [remainSec, setRemainSec] = useState<number | null>(null);
   const [grading, setGrading] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1094,7 +1114,35 @@ export function Second({
 
       {/* 첨삭 기록 */}
       <section aria-label="약술 첨삭 기록" className="mt-4">
-        <h3 className="text-lg font-black">📚 첨삭 기록</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-black">📚 첨삭 기록</h3>
+          <div
+            className="flex items-center gap-1 rounded-full bg-[var(--surface)] p-1 shadow-sm"
+            role="group"
+            aria-label="첨삭 결과 글자 크기"
+          >
+            <span className="px-1.5 text-sm font-black text-[var(--dim)]">
+              글자
+            </span>
+            {(Object.keys(ESSAY_FONT_LABEL) as EssayFontSize[]).map(
+              (size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => setEssayFont(size)}
+                  aria-pressed={essayFont === size}
+                  className={`rounded-full px-3 py-1.5 text-sm font-black ${
+                    essayFont === size
+                      ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                      : "bg-[var(--surface2)] text-[var(--dim)]"
+                  }`}
+                >
+                  {ESSAY_FONT_LABEL[size]}
+                </button>
+              ),
+            )}
+          </div>
+        </div>
         {attempts.isPending && (
           <p className="mt-2 text-[var(--dim)]">기록을 불러오는 중이에요…</p>
         )}
@@ -1114,11 +1162,11 @@ export function Second({
                   {new Date(a.createdAt).toLocaleDateString("ko-KR")}
                 </span>
               </summary>
-              <p className="mt-3 leading-relaxed">{a.feedback.verdict}</p>
+              <p className={`mt-3 ${essayFontClass}`}>{a.feedback.verdict}</p>
               {a.feedback.strengths.length > 0 && (
                 <>
                   <h4 className="mt-3 font-black text-[var(--mint)]">잘 쓴 부분</h4>
-                  <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed">
+                  <ul className={`mt-1 list-disc space-y-1 pl-5 ${essayFontClass}`}>
                     {a.feedback.strengths.map((x) => <li key={x}>{x}</li>)}
                   </ul>
                 </>
@@ -1126,7 +1174,7 @@ export function Second({
               {a.feedback.missing.length > 0 && (
                 <>
                   <h4 className="mt-3 font-black" style={{ color: "var(--coral)" }}>빠진 쟁점</h4>
-                  <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed">
+                  <ul className={`mt-1 list-disc space-y-1 pl-5 ${essayFontClass}`}>
                     {a.feedback.missing.map((x) => <li key={x}>{x}</li>)}
                   </ul>
                 </>
@@ -1134,27 +1182,38 @@ export function Second({
               {a.feedback.wrong.length > 0 && (
                 <>
                   <h4 className="mt-3 font-black" style={{ color: "var(--coral)" }}>틀린 부분</h4>
-                  <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed">
+                  <ul className={`mt-1 list-disc space-y-1 pl-5 ${essayFontClass}`}>
                     {a.feedback.wrong.map((x) => <li key={x}>{x}</li>)}
                   </ul>
                 </>
               )}
               <h4 className="mt-3 font-black">모범 목차</h4>
-              <ol className="mt-1 list-decimal space-y-1 pl-5 leading-relaxed">
+              <ol className={`mt-1 list-decimal space-y-1 pl-5 ${essayFontClass}`}>
                 {a.feedback.modelOutline.map((x) => <li key={x}>{x}</li>)}
               </ol>
               <h4 className="mt-3 font-black">모범 답안</h4>
-              <p className="mt-1 whitespace-pre-wrap rounded-xl bg-[var(--surface2)] px-3.5 py-3 leading-relaxed">
-                {a.feedback.modelAnswer}
-              </p>
-              <p className="mt-3 font-bold text-[var(--accent)]">
+              <div
+                className={`mt-1 space-y-3 rounded-xl bg-[var(--surface2)] px-3.5 py-3 ${essayFontClass}`}
+              >
+                {splitModelAnswer(
+                  a.feedback.modelAnswer,
+                  a.feedback.modelOutline,
+                ).map((p, i) => (
+                  <p key={i} className={p.heading ? "font-black" : undefined}>
+                    {p.text}
+                  </p>
+                ))}
+              </div>
+              <p className={`mt-3 font-bold text-[var(--accent)] ${essayFontClass}`}>
                 다음 연습 · {a.feedback.nextDrill}
               </p>
               <details className="mt-3">
                 <summary className="cursor-pointer text-sm font-black text-[var(--dim)]">
                   내가 쓴 답안 보기
                 </summary>
-                <p className="mt-2 whitespace-pre-wrap rounded-xl bg-[var(--surface2)] px-3.5 py-3 leading-relaxed">
+                <p
+                  className={`mt-2 whitespace-pre-wrap rounded-xl bg-[var(--surface2)] px-3.5 py-3 ${essayFontClass}`}
+                >
                   {a.answer}
                 </p>
               </details>
