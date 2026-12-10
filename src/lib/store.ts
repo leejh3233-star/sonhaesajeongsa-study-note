@@ -1,0 +1,512 @@
+// 공부 기록 저장소 — 원본은 서버 SQLite(app.db)에 있던 것을 브라우저
+// localStorage로 옮겼다. Vercel에서는 서버 파일이 유지되지 않기 때문이다.
+// 콘텐츠(용어 248+160개, 기출 240문제)는 번들에 들어 있는 데이터 파일이라
+// 저장소가 아니라 코드에서 읽는다. 기록은 이 기기 브라우저에만 남는다.
+import { GROUP_DEFS, TERMS } from "../data/terms";
+import { EXAM_QUESTIONS } from "../data/exams";
+import { readStored, writeStored } from "../persist";
+import { examStatic } from "./examStatic";
+import {
+  breakdownSchema,
+  decodeResultSchema,
+  essayFeedbackSchema,
+  type Breakdown,
+  type DashboardResponse,
+  type DecodeResult,
+  type EssayFeedback,
+  type Passage,
+  type SecondAttempt,
+} from "./schemas";
+
+export type Status = "unstudied" | "know" | "learning" | "unknown";
+
+interface ProgressRow {
+  termKey: string;
+  status: Status;
+  correct: number;
+  wrong: number;
+}
+interface CustomTermRow {
+  id: number;
+  term: string;
+  category: string;
+  subject: string;
+  groupName: string;
+  easy: string;
+  example: string;
+  memory: string;
+}
+interface StudyDayRow {
+  day: string;
+  reviewed: number;
+}
+interface PassageRow {
+  id: number;
+  original: string;
+  subject: string;
+  resultJson: string;
+  createdAt: string;
+}
+interface ExamAttemptRow {
+  questionId: string;
+  picked: number;
+  correct: number;
+  attempts: number;
+}
+interface BreakdownRow {
+  questionId: string;
+  resultJson: string;
+}
+interface SecondAttemptRow {
+  id: number;
+  subject: string;
+  topic: string;
+  prompt: string;
+  answer: string;
+  feedbackJson: string;
+  score: number;
+  createdAt: string;
+}
+
+const K = {
+  progress: "store:progress",
+  customTerms: "store:custom-terms",
+  studyDays: "store:study-days",
+  passages: "store:passages",
+  examAttempts: "store:exam-attempts",
+  examBreakdowns: "store:exam-breakdowns",
+  secondAttempts: "store:second-attempts",
+  seq: "store:seq",
+} as const;
+
+function load<T>(key: string, fallback: T): T {
+  return readStored<T>(key, fallback);
+}
+function save(key: string, value: unknown): void {
+  writeStored(key, value);
+}
+
+function nextId(kind: "passage" | "customTerm" | "secondAttempt"): number {
+  const seq = load<Record<string, number>>(K.seq, {});
+  const next = (seq[kind] ?? 0) + 1;
+  save(K.seq, { ...seq, [kind]: next });
+  return next;
+}
+
+export function kstDay(offsetDays = 0): string {
+  const now = new Date(Date.now() + offsetDays * 86400000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function bumpStudyDay(): void {
+  const day = kstDay();
+  const days = load<StudyDayRow[]>(K.studyDays, []);
+  const row = days.find((d) => d.day === day);
+  if (row) row.reviewed += 1;
+  else days.push({ day, reviewed: 1 });
+  save(K.studyDays, days);
+}
+
+// ── 대시보드 (용어 + 암기 상태 + 최근 7일) ────────────────────────
+export function loadDashboard(): DashboardResponse {
+  const progressRows = load<ProgressRow[]>(K.progress, []);
+  const customRows = load<CustomTermRow[]>(K.customTerms, []).sort(
+    (a, b) => a.id - b.id,
+  );
+  const dayRows = load<StudyDayRow[]>(K.studyDays, []);
+  const byKey = new Map(progressRows.map((r) => [r.termKey, r]));
+
+  const base = TERMS.map((t) => {
+    const p = byKey.get(t.key);
+    return {
+      ...t,
+      custom: false,
+      customId: null as number | null,
+      status: p?.status ?? ("unstudied" as Status),
+      correct: p?.correct ?? 0,
+      wrong: p?.wrong ?? 0,
+    };
+  });
+  const custom = customRows.map((r) => {
+    const key = `custom-${r.id}`;
+    const p = byKey.get(key);
+    const cat = ["contract", "people", "money", "accident", "ending", "system"].includes(r.category)
+      ? (r.category as (typeof base)[number]["category"])
+      : ("contract" as const);
+    const subj = [
+      "보험업법",
+      "보험계약법",
+      "손해사정이론",
+      "공통",
+      "의학이론",
+      "책임·근재",
+      "제3보험",
+      "자동차보험",
+    ].includes(r.subject)
+      ? (r.subject as (typeof base)[number]["subject"])
+      : ("공통" as const);
+    return {
+      key,
+      term: r.term,
+      category: cat,
+      subject: subj,
+      group: r.groupName?.trim() ? r.groupName : "내가 추가한 용어",
+      easy: r.easy,
+      example: r.example,
+      memory: r.memory,
+      custom: true,
+      customId: r.id,
+      status: p?.status ?? ("unstudied" as Status),
+      correct: p?.correct ?? 0,
+      wrong: p?.wrong ?? 0,
+    };
+  });
+  const terms = [...base, ...custom];
+
+  const dayMap = new Map(dayRows.map((d) => [d.day, d.reviewed]));
+  const last7 = Array.from({ length: 7 }, (_, i) => {
+    const day = kstDay(i - 6);
+    return { day, reviewed: dayMap.get(day) ?? 0 };
+  });
+
+  const groupOrder = GROUP_DEFS.map((g) => ({
+    subject: g.subject as string,
+    group: g.group,
+  }));
+  const seenGroup = new Set(groupOrder.map((g) => `${g.subject}|${g.group}`));
+  for (const t of terms) {
+    const id = `${t.subject}|${t.group}`;
+    if (!seenGroup.has(id)) {
+      seenGroup.add(id);
+      groupOrder.push({ subject: t.subject, group: t.group });
+    }
+  }
+  const groupStats = groupOrder
+    .map(({ subject, group }) => {
+      const inGroup = terms.filter(
+        (t) => t.subject === subject && t.group === group,
+      );
+      return {
+        subject: subject as (typeof base)[number]["subject"],
+        group,
+        total: inGroup.length,
+        know: inGroup.filter((t) => t.status === "know").length,
+        learning: inGroup.filter((t) => t.status === "learning").length,
+        unknown: inGroup.filter((t) => t.status === "unknown").length,
+        unstudied: inGroup.filter((t) => t.status === "unstudied").length,
+      };
+    })
+    .filter((g) => g.total > 0);
+
+  return {
+    terms,
+    groupStats,
+    stats: {
+      total: terms.length,
+      know: terms.filter((t) => t.status === "know").length,
+      learning: terms.filter((t) => t.status === "learning").length,
+      unknown: terms.filter((t) => t.status === "unknown").length,
+      unstudied: terms.filter((t) => t.status === "unstudied").length,
+      quizCorrect: terms.reduce((s, t) => s + t.correct, 0),
+      quizWrong: terms.reduce((s, t) => s + t.wrong, 0),
+      todayReviewed: dayMap.get(kstDay()) ?? 0,
+      last7,
+    },
+  };
+}
+
+// ── 암기 상태 · 퀴즈 기록 ─────────────────────────────────────────
+export function setStatus(termKey: string, status: Status): void {
+  const rows = load<ProgressRow[]>(K.progress, []);
+  const row = rows.find((r) => r.termKey === termKey);
+  if (row) row.status = status;
+  else rows.push({ termKey, status, correct: 0, wrong: 0 });
+  save(K.progress, rows);
+  if (status !== "unstudied") bumpStudyDay();
+}
+
+export function recordQuiz(termKey: string, correct: boolean): void {
+  const rows = load<ProgressRow[]>(K.progress, []);
+  const row = rows.find((r) => r.termKey === termKey);
+  if (row) {
+    row.status = correct
+      ? row.status === "unknown"
+        ? "learning"
+        : row.status
+      : "learning";
+    row.correct += correct ? 1 : 0;
+    row.wrong += correct ? 0 : 1;
+  } else {
+    rows.push({
+      termKey,
+      status: "learning",
+      correct: correct ? 1 : 0,
+      wrong: correct ? 0 : 1,
+    });
+  }
+  save(K.progress, rows);
+  bumpStudyDay();
+}
+
+// ── 내가 추가한 용어 ──────────────────────────────────────────────
+export function addCustomTerm(args: {
+  term: string;
+  category: string;
+  subject: string;
+  group: string;
+  easy: string;
+  example: string;
+  memory: string;
+}): number {
+  const rows = load<CustomTermRow[]>(K.customTerms, []);
+  const id = nextId("customTerm");
+  rows.push({
+    id,
+    term: args.term,
+    category: args.category,
+    subject: args.subject,
+    groupName: args.group.trim() ? args.group : "내가 추가한 용어",
+    easy: args.easy,
+    example: args.example,
+    memory: args.memory,
+  });
+  save(K.customTerms, rows);
+  return id;
+}
+
+export function deleteCustomTerm(id: number): void {
+  save(
+    K.customTerms,
+    load<CustomTermRow[]>(K.customTerms, []).filter((r) => r.id !== id),
+  );
+  save(
+    K.progress,
+    load<ProgressRow[]>(K.progress, []).filter(
+      (r) => r.termKey !== `custom-${id}`,
+    ),
+  );
+}
+
+// ── 문장·사진 풀이 기록 ───────────────────────────────────────────
+export function savePassage(
+  original: string,
+  subject: string,
+  result: DecodeResult,
+): Passage {
+  const rows = load<PassageRow[]>(K.passages, []);
+  const id = nextId("passage");
+  const createdAt = new Date().toISOString();
+  rows.push({
+    id,
+    original,
+    subject,
+    resultJson: JSON.stringify(result),
+    createdAt,
+  });
+  save(K.passages, rows);
+  bumpStudyDay();
+  return { id, original, subject, createdAt, result };
+}
+
+export function listPassages(): Passage[] {
+  const rows = load<PassageRow[]>(K.passages, [])
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 50);
+  const out: Passage[] = [];
+  for (const row of rows) {
+    try {
+      const result = decodeResultSchema.safeParse(JSON.parse(row.resultJson));
+      if (result.success) {
+        out.push({
+          id: row.id,
+          original: row.original,
+          subject: row.subject,
+          createdAt: row.createdAt,
+          result: result.data,
+        });
+      }
+    } catch {
+      // 깨진 기록은 건너뛴다
+    }
+  }
+  return out;
+}
+
+export function deletePassage(id: number): void {
+  save(
+    K.passages,
+    load<PassageRow[]>(K.passages, []).filter((r) => r.id !== id),
+  );
+}
+
+// ── 기출문제 ──────────────────────────────────────────────────────
+export function getExamData() {
+  const attemptRows = load<ExamAttemptRow[]>(K.examAttempts, []);
+  const breakdownRows = load<BreakdownRow[]>(K.examBreakdowns, []);
+  const attemptById = new Map(attemptRows.map((r) => [r.questionId, r]));
+  const breakdownIds = new Set(breakdownRows.map((r) => r.questionId));
+  const { termStats, termKeysById } = examStatic();
+  const questions = EXAM_QUESTIONS.map((q) => {
+    const attempt = attemptById.get(q.id);
+    return {
+      ...q,
+      picked: attempt?.picked ?? null,
+      correct: attempt ? attempt.correct === 1 : null,
+      attempts: attempt?.attempts ?? 0,
+      hasBreakdown: breakdownIds.has(q.id),
+      termKeys: termKeysById.get(q.id) ?? [],
+    };
+  });
+  return { questions, termStats };
+}
+
+export function recordExamAnswer(
+  questionId: string,
+  picked: number,
+): boolean {
+  const question = EXAM_QUESTIONS.find((q) => q.id === questionId);
+  if (!question) throw new Error("문제를 찾지 못했어요.");
+  const correct = question.answers.includes(picked);
+  const rows = load<ExamAttemptRow[]>(K.examAttempts, []);
+  const row = rows.find((r) => r.questionId === questionId);
+  if (row) {
+    row.picked = picked;
+    row.correct = correct ? 1 : 0;
+    row.attempts += 1;
+  } else {
+    rows.push({ questionId, picked, correct: correct ? 1 : 0, attempts: 1 });
+  }
+  save(K.examAttempts, rows);
+  bumpStudyDay();
+  return correct;
+}
+
+export function getCachedBreakdown(questionId: string): Breakdown | null {
+  const row = load<BreakdownRow[]>(K.examBreakdowns, []).find(
+    (r) => r.questionId === questionId,
+  );
+  if (!row) return null;
+  try {
+    const parsed = breakdownSchema.safeParse(JSON.parse(row.resultJson));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBreakdown(
+  questionId: string,
+  breakdown: Breakdown,
+): void {
+  const rows = load<BreakdownRow[]>(K.examBreakdowns, []);
+  const row = rows.find((r) => r.questionId === questionId);
+  const resultJson = JSON.stringify(breakdown);
+  if (row) row.resultJson = resultJson;
+  else rows.push({ questionId, resultJson });
+  save(K.examBreakdowns, rows);
+  bumpStudyDay();
+}
+
+export function resetExam(): void {
+  save(K.examAttempts, []);
+}
+
+// ── 필수 암기 · 2차 진행 ──────────────────────────────────────────
+export function getMustKnowProgress() {
+  return {
+    items: load<ProgressRow[]>(K.progress, [])
+      .filter((r) => r.termKey.startsWith("mk-"))
+      .map((r) => ({ key: r.termKey, status: r.status })),
+  };
+}
+
+export function getSecondProgress() {
+  return {
+    items: load<ProgressRow[]>(K.progress, [])
+      .filter((r) => r.termKey.startsWith("s2-"))
+      .map((r) => ({ key: r.termKey, status: r.status })),
+  };
+}
+
+// ── 2차 약술 기록 ─────────────────────────────────────────────────
+export function saveSecondAttempt(args: {
+  subject: string;
+  topic: string;
+  prompt: string;
+  answer: string;
+  feedback: EssayFeedback;
+}): SecondAttempt {
+  const rows = load<SecondAttemptRow[]>(K.secondAttempts, []);
+  const id = nextId("secondAttempt");
+  const score10 = Math.max(0, Math.min(10, args.feedback.score));
+  const createdAt = new Date().toISOString();
+  rows.push({
+    id,
+    subject: args.subject,
+    topic: args.topic,
+    prompt: args.prompt,
+    answer: args.answer,
+    feedbackJson: JSON.stringify({ ...args.feedback, score: score10 }),
+    score: Math.round(score10 * 10),
+    createdAt,
+  });
+  save(K.secondAttempts, rows);
+  bumpStudyDay();
+  return {
+    id,
+    subject: args.subject,
+    topic: args.topic,
+    prompt: args.prompt,
+    answer: args.answer,
+    score: score10,
+    createdAt,
+    feedback: { ...args.feedback, score: score10 },
+  };
+}
+
+export function listSecondAttempts(): SecondAttempt[] {
+  const rows = load<SecondAttemptRow[]>(K.secondAttempts, [])
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 50);
+  const out: SecondAttempt[] = [];
+  for (const row of rows) {
+    try {
+      const feedback = essayFeedbackSchema.safeParse(
+        JSON.parse(row.feedbackJson),
+      );
+      if (feedback.success) {
+        out.push({
+          id: row.id,
+          subject: row.subject,
+          topic: row.topic,
+          prompt: row.prompt,
+          answer: row.answer,
+          score: row.score,
+          createdAt: row.createdAt,
+          feedback: feedback.data,
+        });
+      }
+    } catch {
+      // 깨진 기록은 건너뛴다
+    }
+  }
+  return out;
+}
+
+export function deleteSecondAttempt(id: number): void {
+  save(
+    K.secondAttempts,
+    load<SecondAttemptRow[]>(K.secondAttempts, []).filter((r) => r.id !== id),
+  );
+}
+
+// ── 초기화 ────────────────────────────────────────────────────────
+export function resetProgress(): void {
+  save(K.progress, []);
+  save(K.studyDays, []);
+}

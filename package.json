@@ -1,0 +1,31 @@
+{
+  "dependencies": {
+    "@tanstack/react-query": "5.100.10",
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "zod": "4.4.3"
+  },
+  "description": "2027 신체손해사정사 1·2차 공부노트 — 용어 암기, 기출 분해, 문장·사진 풀기, 필수 암기, 게임, 2차 약술 첨삭",
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.13",
+    "@types/node": "^26.6.12",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.0.0",
+    "tailwindcss": "4.1.13",
+    "tailwindcss-safe-area": "1.3.0",
+    "typescript": "5.6.3",
+    "vite": "7.0.0"
+  },
+  "name": "sonhaesajeongsa-study-note",
+  "packageManager": "bun@1.4.4",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}
