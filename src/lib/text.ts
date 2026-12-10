@@ -244,3 +244,147 @@ export function parseBreakdownGen(raw: unknown): BreakdownGen | null {
   const r = breakdownGenSchema.safeParse(raw);
   return r.success ? r.data : null;
 }
+
+// ── 모범 답안 보기 좋게 나누기 ─────────────────────────────────────
+// AI가 한 덩어리로 내놓은 모범 답안을 목차(Ⅰ. Ⅱ. 1. 2.) 기준으로 문단으로
+// 나누고, 모범 목차와 대조해 소제목은 따로 떼어 굵게 보여준다. 화면에서
+// 다시 나누므로, 이미 저장된 첨삭 기록도 바로 보기 좋아진다.
+export interface ModelAnswerPara {
+  text: string;
+  heading?: boolean;
+}
+
+const ROMAN_FULL = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ"];
+const ROMAN_LATIN = ["I", "II", "III", "IV", "V", "VI"];
+
+function normalizeMarker(marker: string): string {
+  const bare = marker.replace(".", "").trim();
+  const idx = ROMAN_FULL.indexOf(bare);
+  return idx >= 0 ? ROMAN_LATIN[idx] : bare;
+}
+
+function splitLeadingMarker(head: string): {
+  marker: string;
+  rest: string;
+} | null {
+  const m = head.match(
+    /^(Ⅰ\.|Ⅱ\.|Ⅲ\.|Ⅳ\.|Ⅴ\.|Ⅵ\.|III\.|II\.|I\.|VI\.|IV\.|V\.|\d{1,2}\.)\s*/,
+  );
+  if (!m || m[1] === undefined) return null;
+  return { marker: m[1], rest: head.slice(m[0].length) };
+}
+
+function commonPrefix(a: string, b: string): string {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return a.slice(0, i);
+}
+
+function longestSuffixPrefix(outline: string, body: string): string {
+  let best = "";
+  for (let i = 0; i < outline.length; i++) {
+    const suffix = outline.slice(i);
+    if (suffix.length <= best.length) continue;
+    if (body.startsWith(suffix)) best = suffix;
+  }
+  return best;
+}
+
+// 소제목이 단어 중간에서 끊기지 않게 경계를 확인한다
+function headingAtBoundary(
+  heading: string,
+  outlineText: string,
+  rest: string,
+  fromSuffix: boolean,
+): boolean {
+  if (heading.length < 5) return false;
+  if (fromSuffix) {
+    const before = outlineText[outlineText.length - heading.length - 1];
+    if (before !== undefined && before !== " ") return false;
+  } else {
+    const afterOutline = outlineText[heading.length];
+    if (afterOutline !== undefined && afterOutline !== " ") return false;
+  }
+  const afterRest = rest[heading.length];
+  return afterRest === undefined || /[\s:·\-–—]/.test(afterRest);
+}
+
+export function splitModelAnswer(
+  text: string,
+  outline: string[] = [],
+): ModelAnswerPara[] {
+  const raw = text.replace(/\r\n?/g, "\n").trim();
+  if (!raw) return [];
+  const outlineByMarker = new Map<string, string>();
+  for (const item of outline) {
+    const s = splitLeadingMarker(item.trim());
+    if (s) outlineByMarker.set(normalizeMarker(s.marker), s.rest.trim());
+  }
+  const blocks: string[] = [];
+  for (const line of raw.split(/\n+/)) {
+    const t = line.trim();
+    if (!t) continue;
+    for (const p of t.split(
+      // "II." 안의 두 번째 "I"처럼 표시 안에 겹친 짧은 표시 앞에서는
+      // 나누지 않게, 앞 글자가 글자·숫자·점이 아닐 때만 나눈다
+      /(?<![A-Za-z0-9ⅠⅡⅢⅣⅤⅥ.])(?=(?:Ⅰ\.|Ⅱ\.|Ⅲ\.|Ⅳ\.|Ⅴ\.|Ⅵ\.|III\.|II\.|I\.|VI\.|IV\.|V\.|\d{1,2}\.)\s)/,
+    )) {
+      const q = p.trim();
+      if (q) blocks.push(q);
+    }
+  }
+  const paras: ModelAnswerPara[] = [];
+  for (const block of blocks) {
+    const s = splitLeadingMarker(block);
+    let body = block;
+    if (s) {
+      const outlineText = outlineByMarker.get(normalizeMarker(s.marker));
+      if (outlineText) {
+        const rest = s.rest;
+        const prefix = commonPrefix(outlineText, rest);
+        const suffix = longestSuffixPrefix(outlineText, rest);
+        let heading = "";
+        if (headingAtBoundary(prefix, outlineText, rest, false)) {
+          heading = prefix;
+        } else if (
+          suffix.length >= 5 &&
+          headingAtBoundary(suffix, outlineText, rest, true)
+        ) {
+          heading = suffix;
+        }
+        if (heading) {
+          paras.push({ text: `${s.marker} ${heading}`, heading: true });
+          const remain = rest
+            .slice(heading.length)
+            .replace(/^[:·\-–—\s]+/, "");
+          if (!remain) continue;
+          body = remain;
+        }
+      }
+    }
+    const sentences = splitSentences(body);
+    const fixed: string[] = [];
+    for (const sen of sentences) {
+      const prev = fixed[fixed.length - 1];
+      if (
+        prev &&
+        /^(Ⅰ|Ⅱ|Ⅲ|Ⅳ|Ⅴ|Ⅵ|I|II|III|IV|V|VI|\d{1,2})[.)]$/.test(prev)
+      ) {
+        fixed[fixed.length - 1] = `${prev} ${sen}`;
+      } else {
+        fixed.push(sen);
+      }
+    }
+    let cur = "";
+    for (const sen of fixed) {
+      if (!cur) cur = sen;
+      else if (cur.length + sen.length + 1 <= 150) cur = `${cur} ${sen}`;
+      else {
+        paras.push({ text: cur });
+        cur = sen;
+      }
+    }
+    if (cur) paras.push({ text: cur });
+  }
+  return paras.length ? paras : [{ text: raw }];
+}
