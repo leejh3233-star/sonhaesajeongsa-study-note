@@ -50,6 +50,12 @@ type Subject = Term["subject"];
 type Status = Term["status"];
 type Tab = StudyTab;
 
+// 브라우저가 띄우는 앱 설치 안내 이벤트 (크롬·엣지 등)
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
 const SUBJECTS: { id: Subject; label: string; color: string }[] = [
   { id: "보험업법", label: "1차 보험업법", color: "#2f4bff" },
   { id: "보험계약법", label: "1차 보험계약법", color: "#7c3aed" },
@@ -195,6 +201,46 @@ function AppInner() {
   const [notice, setNotice] = useState("");
   const [cardLaunch, setCardLaunch] = useState<CardLaunch | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // 앱 설치(홈 화면 추가) — 크롬·엣지는 설치 안내 이벤트가 오고,
+  // 아이폰 사파리는 공유 메뉴에서 직접 추가한다.
+  const [installEvent, setInstallEvent] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const isIos = useMemo(
+    () =>
+      /iphone|ipad|ipod/i.test(navigator.userAgent) &&
+      !(window as unknown as { MSStream?: unknown }).MSStream,
+    [],
+  );
+  const isStandalone = useMemo(
+    () =>
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true,
+    [],
+  );
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallEvent(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => setInstallEvent(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (installEvent) {
+      await installEvent.prompt();
+      const choice = await installEvent.userChoice;
+      if (choice.outcome === "accepted") setInstallEvent(null);
+    } else {
+      setInstallGuideOpen((v) => !v);
+    }
+  };
 
   const tabRef = useRef(tab);
   useEffect(() => {
@@ -416,7 +462,44 @@ function AppInner() {
           >
             ⚙️ 설정
           </button>
+          {!isStandalone && (installEvent || isIos) && (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              aria-label="앱으로 설치"
+              title="홈 화면에 앱으로 설치"
+              className="shrink-0 rounded-full bg-[var(--surface)] px-3 py-2 text-sm font-black shadow-sm"
+            >
+              📲 앱 설치
+            </button>
+          )}
         </header>
+        {installGuideOpen && (
+          <div className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
+            <p className="font-black">📲 홈 화면에 앱으로 설치하기</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+              {isIos ? (
+                <>
+                  <li>아래 공유 버튼(□에 ↑)을 누르세요.</li>
+                  <li>“홈 화면에 추가”를 누르세요.</li>
+                  <li>오른쪽 위 “추가”를 누르면 홈 화면에 앱이 생겨요.</li>
+                </>
+              ) : (
+                <>
+                  <li>브라우저 메뉴(⋮)를 누르세요.</li>
+                  <li>“앱 설치” 또는 “홈 화면에 추가”를 누르세요.</li>
+                </>
+              )}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setInstallGuideOpen(false)}
+              className="mt-3 rounded-full bg-[var(--surface2)] px-4 py-2 text-sm font-black text-[var(--dim)]"
+            >
+              닫기
+            </button>
+          </div>
+        )}
         <SettingsModal
           open={settingsOpen}
           onClose={() => setSettingsOpen(false)}

@@ -30,3 +30,11 @@ createRoot(rootEl).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+// 앱 설치(홈 화면 추가)에 필요한 서비스 워커를 등록한다.
+// 등록이 안 돼도 앱은 그대로 동작한다.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+  });
+}
