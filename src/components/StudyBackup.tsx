@@ -1,7 +1,9 @@
 import {useRef, useState} from 'react'
 import {z} from 'zod'
+import {timeRows} from '../lib/studyTime'
 import {COURSES, tracks, courseName, type Track} from '../course'
 import papers from '../papers.json'
+import firstIndex from '../firstIndex.json'
 import {ALL_TERMS} from '../lib/catalog'
 import {EXAM_QUESTIONS} from '../lib/questions'
 
@@ -30,6 +32,10 @@ const days=z.array(z.strictObject({day:z.iso.date(),reviewed:count})).max(24000)
 const attempts=z.array(z.strictObject({
   questionId:z.string().refine(q=>examIds.has(q)),picked:id.max(4),correct:count.max(1),attempts:id
 })).max(examIds.size).refine(rows=>unique(rows,r=>r.questionId))
+const firstSheets=new Set(firstIndex.map(p=>'first:answers:'+p.year+':'+p.subject))
+const firstAttempts=z.array(z.strictObject({
+  questionId:z.string().regex(/^(?:[1-9]|[1-3][0-9]|40)$/),picked:id.max(4)
+})).max(40).refine(rows=>unique(rows,r=>r.questionId))
 const review=z.record(termKey,z.strictObject({due:count.max(100000),last:count.max(100000),step:count.max(6),lapses:count}))
 const marked=z.array(z.string().max(120)).max(papers.length).refine(rows=>unique(rows,x=>x))
 const sequence=z.strictObject({customTerm:count.optional(),passage:count.optional(),secondAttempt:count.optional()})
@@ -39,7 +45,7 @@ const envelope=z.strictObject({
 })
 type Backup=z.infer<typeof envelope>
 type Entry=Backup['records'][number]
-type Edit={key:string;before:string|null;after:string}
+type Edit={key:string;before:string|null;after:string|null}
 const best=/^game:best-(?:speed|number|survival|match(?:-[1-6])?)$/
 function schema(track:Track,key:string):z.ZodType|undefined{
   if(!safeKey(key)||key.length>260)return
@@ -47,10 +53,12 @@ function schema(track:Track,key:string):z.ZodType|undefined{
     case 'store:progress':return progress
     case 'store:custom-terms':return terms.refine(rows=>rows.every(t=>(COURSES[track] as readonly string[]).includes(t.subject)))
     case 'store:study-days':return days
+    case 'store:study-time':return timeRows
     case 'store:exam-attempts':return track==='공통'?attempts:undefined
     case 'review':return review
     case 'second:draft':return track==='신체'?text(60000):undefined
   }
+  if(track==='공통'&&firstSheets.has(key))return firstAttempts
   if(best.test(key))return count
   const scope='papers:'+track+':'
   if(key===scope+'review')return marked.refine(rows=>rows.every(p=>paperIds.get(p)===track))
@@ -69,7 +77,7 @@ function parse(raw:string):unknown{
     return v
   })
 }
-function collect():Backup{
+function collect(snapshot?:Map<string,string>):Backup{
   const records:Entry[]=[]
   for(let i=0;i<localStorage.length;i++){
     const full=localStorage.key(i)
@@ -82,22 +90,29 @@ function collect():Backup{
     const raw=localStorage.getItem(full)
     if(raw===null)continue
     const value=check(model,parse(raw))
+    snapshot?.set(full,raw)
     if(value&&(!(typeof value==='object')||Object.keys(value).length))records.push([track,key,value])
   }
   return check(envelope,{app:'sonhae-study',version:1,savedAt:new Date().toISOString(),records})
 }
 
-// 모든 항목을 먼저 검사하고, 별도 미리보기를 만든다. 여기까지 저장소는 읽기 전용이다.
-function prepare(input:unknown){
+function validate(input:unknown):Backup{
   const backup=check(envelope,input)
-  const seen=new Set<string>(),edits:Edit[]=[]
-  const stats=tracks.map(track=>({track,added:0,skipped:0}))
-  const checked=backup.records.map(([track,key,value]):Entry=>{
+  const seen=new Set<string>()
+  const records=backup.records.map(([track,key,value]):Entry=>{
     const full=base(track)+key,model=schema(track,key)
     if(!model||seen.has(full))throw Error('invalid')
     seen.add(full)
     return [track,key,check(model,value)]
   })
+  return {...backup,records}
+}
+
+// 모든 항목을 먼저 검사하고, 별도 미리보기를 만든다. 여기까지 저장소는 읽기 전용이다.
+function prepare(input:unknown){
+  const backup=validate(input)
+  const checked=backup.records,edits:Edit[]=[]
+  const stats=tracks.map(track=>({track,added:0,skipped:0}))
   for(const stat of stats){
     const {track}=stat,pre=base(track)
     const entries=checked.filter(([t])=>t===track)
@@ -141,6 +156,7 @@ function prepare(input:unknown){
         const identity=(row:unknown):string=>{
           if(typeof row==='string')return row
           const item=row as Record<string,string>
+          if(name==='store:study-time')return item.id
           return item.termKey??item.questionId??item.day
         }
         const existing=Array.isArray(prev)?prev:[]
@@ -170,11 +186,15 @@ function save(plan:Plan){
   // 미리보기 후 다른 탭이나 현재 화면에서 값이 바뀐 경우 재확인을 요구한다.
   const fresh=prepare(plan.backup)
   if(JSON.stringify(plan.edits)!==JSON.stringify(fresh.edits))throw Error('changed')
+  commit(fresh.edits)
+}
+function commit(edits:Edit[]){
   const done:Edit[]=[]
   try{
-    for(const edit of fresh.edits){
+    for(const edit of edits){
       if(localStorage.getItem(edit.key)!==edit.before)throw Error('changed')
-      localStorage.setItem(edit.key,edit.after)
+      if(edit.after===null)localStorage.removeItem(edit.key)
+      else localStorage.setItem(edit.key,edit.after)
       done.push(edit)
       if(localStorage.getItem(edit.key)!==edit.after)throw Error('failed')
     }
@@ -192,12 +212,14 @@ function save(plan:Plan){
     throw error
   }
 }
+export const backupStore={base,limit,sequence,check,parse,collect,validate,commit}
 const button='min-h-11 rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50'
 const action=button+' bg-[var(--surface2)]'
 export function StudyBackup(){
   const input=useRef<HTMLInputElement>(null)
   const [busy,setBusy]=useState(false),[plan,setPlan]=useState<Plan|null>(null),[message,setMessage]=useState('')
   function download(){
+    window.dispatchEvent(new Event('study-clock-flush'))
     setPlan(null)
     try{
       const data=collect()
@@ -237,7 +259,7 @@ export function StudyBackup(){
   return <details className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--text)]">
     <summary className="cursor-pointer text-base font-black">학습 기록 백업 · 복원</summary>
     <div className="mt-3 space-y-3 text-sm leading-relaxed">
-      <p>이 브라우저에 저장한 네 과정의 진도, 복습일, 내 용어, 기출 응답, 작성한 답안과 따라쓰기, 게임 최고 기록을 JSON 파일로 옮겨요.</p>
+      <p>이 브라우저에 저장한 네 과정의 학습 시간, 진도, 복습일, 내 용어, 기출 응답, 작성한 답안과 따라쓰기, 게임 최고 기록을 JSON 파일로 옮겨요.</p>
       <p className="text-[var(--dim)]">API 키, 사진, AI 분석·첨삭 내역과 임시 화면은 제외해요. 답안이 담긴 파일은 암호화되지 않으니 공유하지 말고 직접 만든 파일만 여세요.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={action} disabled={busy} onClick={download}>기록 내보내기</button>

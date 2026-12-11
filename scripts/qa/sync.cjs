@@ -1,0 +1,242 @@
+// node scripts/qa/sync.cjs — 빌드된 앱으로만 실행한다. 메일·인증·DB는 모두 메모리에서 모의 처리한다.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {randomUUID}=require('node:crypto')
+const path=require('node:path')
+const fs=require('node:fs')
+const {setTimeout:delay}=require('node:timers/promises')
+const dist=path.resolve(__dirname,'../../dist')
+const home='http://127.0.0.1:43210'
+const email='study@example.invalid',code='240912'
+const user={id:randomUUID(),email,role:'authenticated',aud:'authenticated',
+  app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:new Date().toISOString()}
+const events=[],failures=[]
+const apiCanary='local-only-ai-key-'+randomUUID(),photoCanary='local-only-photo-'+randomUUID()
+const key='sonhae-study:v2:공통:store:study-time'
+const progress='sonhae-study:v2:공통:store:progress', draft='sonhae-study:v2:신체:second:draft'
+const progressRows=[{termKey:'cheongyak',status:'know',correct:1,wrong:0}]
+const draftText='휴대폰에서 기록한 연습용 약술 답안'
+const day='2025-03-21'
+const button=(p,name)=>p.getByRole('button',{name,exact:true})
+let row=null
+
+function mockSession(){
+  const expires_at=Math.floor(Date.now()/1000)+3600
+  const encode=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const access_token=[encode({alg:'HS256',typ:'JWT'}),encode({sub:user.id,exp:expires_at,
+    aud:user.aud,role:user.role,email,session_id:randomUUID()}),encode('mock')].join('.')
+  return {user,access_token,expires_at,expires_in:3600,token_type:'bearer',refresh_token:randomUUID()}
+}
+function mockRequests(device){
+  let session,requested=false
+  return async route=>{
+    const request=route.request(),url=new URL(request.url()),method=request.method()
+    const endpoint=method+' '+url.pathname
+    const headers={'access-control-allow-origin':home,'access-control-allow-methods':'GET,POST,PATCH,OPTIONS',
+      'access-control-allow-headers':request.headers()['access-control-request-headers']||'*'}
+    const send=(json,status=200)=>route.fulfill({status,headers,json})
+    try{
+      const wire=[request.url(),JSON.stringify(request.headers()),request.postData()||''].join(' ')
+      assert(!wire.includes(apiCanary)&&!wire.includes(photoCanary),'기기 전용 데이터가 요청에 포함됨')
+      if(url.origin===home&&method==='GET'){
+        const file=path.join(dist,url.pathname==='/'?'index.html':url.pathname)
+        if(file.startsWith(dist+path.sep)&&fs.statSync(file,{throwIfNoEntry:false})?.isFile())
+          return route.fulfill({path:file})
+      }
+      if(method==='OPTIONS')return route.fulfill({status:204,headers})
+      events.push([device,endpoint])
+      if(endpoint==='POST /auth/v1/otp'){
+        assert.equal(request.postDataJSON().email,email)
+        requested=true
+        return send({})
+      }
+      if(endpoint==='POST /auth/v1/verify'){
+        const data=request.postDataJSON()
+        assert(requested&&data.email===email&&data.token===code&&data.type==='email','인증 코드 요청 불일치')
+        requested=false
+        session=mockSession()
+        return send(session)
+      }
+      assert(session&&request.headers().authorization==='Bearer '+session.access_token,'인증되지 않은 요청')
+      if(endpoint==='GET /auth/v1/user')return send(user)
+      if(endpoint==='POST /auth/v1/logout'){
+        session=null
+        return route.fulfill({status:204,headers})
+      }
+      assert.equal(url.pathname,'/rest/v1/note_sync_v1')
+      if(method!=='POST')assert.equal(url.searchParams.get('user_id'),'eq.'+user.id)
+      if(method==='GET')return send(row?[url.searchParams.get('select')==='revision'?{revision:row.revision}:row]:[])
+      assert(method==='POST'||method==='PATCH')
+      const body=request.postDataJSON()
+      const data=Array.isArray(body)?body[0]:body
+      assert.equal(typeof data.body,'string')
+      assert(!/ai-settings|store:passages|access_token|refresh_token/.test(data.body),'기기 전용 항목이 동기화 본문에 포함됨')
+      if(method==='POST'){
+        assert.equal(data.user_id,user.id)
+        if(row)return send({code:'23505'},409)
+      }else{
+        assert(row,'저장 전 수정 요청')
+        const condition=url.searchParams.get('revision')
+        assert(condition?.startsWith('eq.'),'수정 조건에 버전이 없음')
+        if(condition!=='eq.'+row.revision)return send([])
+      }
+      const revision=(row?.revision??0)+1
+      assert.equal(data.revision,revision)
+      row={user_id:user.id,body:data.body,revision}
+      return send([{revision}],method==='POST'?201:200)
+    }catch(e){
+      failures.push(device+' '+endpoint+' '+e.message)
+      return route.abort()
+    }
+  }
+}
+async function device(browser,name,width){
+  const mobile=width<600
+  const ctx=await browser.newContext({viewport:{width,height:mobile?720:900},isMobile:mobile,hasTouch:mobile,
+    locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block',reducedMotion:'reduce'})
+  // 어떤 분기에서도 route.continue()를 호출하지 않는다.
+  await ctx.route('**/*',mockRequests(name))
+  await ctx.routeWebSocket('**/*',ws=>{failures.push('unexpected websocket');return ws.close()})
+  await ctx.addInitScript(({apiCanary,photoCanary,mobile,progress,draft,progressRows,draftText})=>{
+    if(localStorage.getItem('qa-initialized'))return
+    localStorage.setItem('qa-initialized','1')
+    localStorage.setItem('sonhae:clock-paused','1')
+    localStorage.setItem('sonhae-study:v1:ai-settings',JSON.stringify({provider:'gemini',keys:{gemini:apiCanary}}))
+    localStorage.setItem('sonhae-study:v2:공통:store:passages',JSON.stringify([{text:photoCanary}]))
+    localStorage.setItem(mobile?draft:progress,JSON.stringify(mobile?draftText:progressRows))
+    if(mobile)localStorage.setItem('sonhae-study:reading:v1',JSON.stringify({size:2,gap:2}))
+  },{apiCanary:apiCanary+name,photoCanary,mobile,progress,draft,progressRows,draftText})
+  const p=await ctx.newPage()
+  p.setDefaultTimeout(7000)
+  p.on('pageerror',e=>failures.push(name+' '+e.message))
+  p.on('dialog',d=>d.accept())
+  await p.goto(home+'/#'+encodeURIComponent('공통'))
+  await button(p,'기기 연동').waitFor()
+  return p
+}
+async function layout(p){
+  const wide=await p.evaluate(()=>Array.from(document.querySelectorAll(
+    '[data-generated-space-root],header,dialog[open],dialog[open] form,#sync-email,#sync-code'
+  )).filter(el=>el.clientWidth&&(el.scrollWidth>el.clientWidth+2||el.getBoundingClientRect().right>innerWidth+1))
+    .map(el=>[el.tagName,el.className,el.clientWidth,el.scrollWidth]))
+  assert.deepEqual(wide,[])
+}
+async function addMinutes(p,minutes){
+  if(!await p.locator('#time-day').isVisible())await button(p,'학습 시간 기록 보기').click()
+  await p.locator('#time-track').selectOption('공통')
+  await p.locator('#time-day').fill(day)
+  await p.locator('#time-minutes').fill(String(minutes))
+  await button(p,'시간 추가').click()
+  await button(p,'학습 시간 접기').click()
+}
+async function login(p){
+  await button(p,'기기 연동').click()
+  await p.locator('#sync-email').fill(email)
+  await layout(p)
+  await button(p,'인증 메일 받기').click()
+  await p.locator('#sync-code').fill(code)
+  await layout(p)
+  await button(p,'인증하고 연결').click()
+  await button(p,'지금 동기화').waitFor()
+  await layout(p)
+}
+async function sync(p){
+  if(!await button(p,'지금 동기화').isVisible())await button(p,'기기 연동').click()
+  await button(p,'지금 동기화').click()
+}
+const ready=p=>p.locator('dialog[open] .link-main:enabled').waitFor()
+async function checkReload(p){
+  await ready(p)
+  await Promise.all([p.waitForEvent('load'),button(p,'기기 연동 닫기').click()])
+  await button(p,'학습 시간 기록 보기').click()
+  assert.equal(await p.locator('.time-total').innerText(),'00:18:00')
+  await button(p,'학습 시간 접기').click()
+  await button(p,'기기 연동').click()
+  await button(p,'지금 동기화').waitFor()
+  await ready(p)
+}
+async function conflict(writer,reader,preferLocal){
+  const revision=row.revision
+  const save=(p,text)=>p.evaluate(({draft,text})=>localStorage.setItem(draft,JSON.stringify(text)),{draft,text})
+  const remote='먼저 동기화한 답안 '+revision,local='이 기기에서 수정한 답안 '+revision
+  await save(writer,remote)
+  await save(reader,local)
+  await sync(writer)
+  await waitForRevision(revision+1)
+  await ready(writer)
+  await sync(reader)
+  await button(reader,'서버 기록 선택').waitFor()
+  assert.equal(row.revision,revision+1)
+  await layout(reader)
+  const read=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),draft)
+  assert.equal(await read(reader),local)
+  await button(reader,preferLocal?'이 기기 기록 선택':'서버 기록 선택').click()
+  await ready(reader)
+  const chosen=preferLocal?local:remote
+  assert.equal(await read(reader),chosen)
+  assert.equal(row.revision,revision+(preferLocal?2:1))
+  await sync(writer)
+  await ready(writer)
+  assert.equal(await read(writer),chosen)
+  await records(writer,[7,11])
+  await records(reader,[7,11])
+}
+async function records(p,minutes){
+  await p.waitForFunction(({key,n})=>JSON.parse(localStorage.getItem(key)||'[]').length===n,{key,n:minutes.length})
+  const data=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
+  assert.deepEqual(data.map(r=>r.ms/60000).sort((a,b)=>a-b),minutes)
+  assert(data.every(r=>r.day===day&&r.manual))
+  assert.equal(new Set(data.map(r=>r.id)).size,data.length)
+}
+async function waitForRevision(n){
+  for(let i=0;i<100&&!failures.length;i++){
+    if(row?.revision>=n)return
+    await delay(50)
+  }
+  assert.fail('동기화 버전 '+n+' 미도달')
+}
+async function run(){
+  const executablePath=process.env.CHROME_BIN||(fs.existsSync('/tmp/chromium')?'/tmp/chromium':undefined)
+  const browser=await chromium.launch({executablePath,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})
+  try{
+    const pc=await device(browser,'PC',1280)
+    const phone=await device(browser,'mobile',320)
+    await addMinutes(pc,11)
+    await addMinutes(phone,7)
+    await records(pc,[11])
+    await records(phone,[7])
+    await login(pc)
+    await sync(pc)
+    await waitForRevision(1)
+    await login(phone)
+    await sync(phone)
+    await records(phone,[7,11])
+    await waitForRevision(2)
+    await sync(pc)
+    await records(pc,[7,11])
+    for(const [p,name] of [[pc,'PC'],[phone,'mobile']]){
+      const data=await p.evaluate(({progress,draft})=>[progress,draft,'sonhae-study:v1:ai-settings']
+        .map(k=>JSON.parse(localStorage.getItem(k))),{progress,draft})
+      assert.deepEqual(data[0],progressRows)
+      assert.equal(data[1],draftText)
+      assert.equal(data[2].keys.gemini,apiCanary+name)
+    }
+    await checkReload(pc)
+    await checkReload(phone)
+    await conflict(phone,pc,false)
+    await conflict(pc,phone,true)
+    await button(pc,'연결 해제').click()
+    await pc.locator('#sync-email').waitFor()
+    await records(pc,[7,11])
+    for(const device of ['PC','mobile']){
+      for(const endpoint of ['POST /auth/v1/otp','POST /auth/v1/verify','GET /rest/v1/note_sync_v1'])
+        assert(events.some(([name,path])=>name===device&&path===endpoint),device+' '+endpoint)
+    }
+    assert(events.some(([,path])=>path==='PATCH /rest/v1/note_sync_v1'))
+    assert(events.some(([,path])=>path==='POST /auth/v1/logout'))
+    assert.deepEqual(failures,[])
+    console.log('PASS 모의 이메일 인증, PC ↔ 모바일, 시간 7분 + 11분, 재접속·연결 해제, 충돌 양방향 선택, 기기 전용 데이터 제외')
+  }catch(e){console.error(failures,events);throw e}
+  finally{await browser.close()}
+}
+run().catch(error=>{console.error(error);process.exitCode=1})

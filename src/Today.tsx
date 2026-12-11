@@ -65,7 +65,7 @@ function Guide(){
  <a href="https://certi.kidi.or.kr/" target="_blank" rel="noopener noreferrer">보험개발원 시험 공고 ↗</a></details>
 }
 export function More({onGo}:Tabs){
- return <><h2 className="sectionTitle">학습 도구</h2>{TRACK!=="공통"&&<button type="button" className="quickDuel" onClick={()=>onGo("outline")}><b>목차 게임</b>주제와 먼 항목 찾기 ›</button>}<Grid onGo={onGo} all/><Guide/><StudyBackup/><Reference/><details className="outlineGuide"><summary>자료 검토 범위 · 2.1.0</summary><p>2026. 12. 12. 기준 개정판</p><p>1차 제48·49회 240문항의 정답을 확정답안 공개 사본과 대조해 6개를 바로잡았어요. 확률표에 문제가 있는 1문항과 전항 인정 1문항은 정답률에서 제외해요.</p><p>용어와 2차 예시 답안은 학습용으로 작성했어요. 실제 시험의 적용 기준일과 해당 약관을 확인하세요. 법령·판례 변경은 검토 후 새 버전에서 반영해요.</p><a href="https://certi.kidi.or.kr/" target="_blank" rel="noopener noreferrer">시험 공고와 확정답안 확인 ↗</a></details></>
+ return <><h2 className="sectionTitle">학습 도구</h2>{TRACK!=="공통"&&<button type="button" className="quickDuel" onClick={()=>onGo("outline")}><b>목차 게임</b>주제와 먼 항목 찾기 ›</button>}<Grid onGo={onGo} all/><Guide/><StudyBackup/><Reference/><details className="outlineGuide"><summary>자료 검토 범위 · 2.2.0</summary><p>2026. 12. 12. 기준 개정판</p><p>1차 제48·49회 240문항의 정답을 확정답안 공개 사본과 대조해 6개를 바로잡았어요. 확률표에 문제가 있는 1문항과 전항 인정 1문항은 정답률에서 제외해요.</p><p>용어와 2차 예시 답안은 학습용으로 작성했어요. 실제 시험의 적용 기준일과 해당 약관을 확인하세요. 법령·판례 변경은 검토 후 새 버전에서 반영해요.</p><a href="https://certi.kidi.or.kr/" target="_blank" rel="noopener noreferrer">시험 공고와 확정답안 확인 ↗</a></details></>
 }
 function atTop(){document.querySelector("[data-generated-space-root]")?.scrollTo(0,0)}
 function say(term:Term,reverse:boolean){

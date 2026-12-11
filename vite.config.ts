@@ -2,10 +2,20 @@ import {readFileSync,writeFileSync} from "node:fs"
 import {createHash} from "node:crypto"
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Connect } from "vite";
+import paper from "./api/paper";
+
+const pdfMiddleware: Connect.NextHandleFunction = (req,res,next) => {
+  if (req.url?.split("?")[0] === "/api/paper") { void paper(req,res); return; }
+  next();
+};
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), {
+    name:"exam-pdf",
+    configureServer(server){server.middlewares.use(pdfMiddleware)},
+    configurePreviewServer(server){server.middlewares.use(pdfMiddleware)},
+  }, {
     name:"precache-study-assets",apply:"build",
     writeBundle(_,bundle){
       const files=Object.keys(bundle).filter(p=>p.startsWith("assets/")).map(p=>"/"+p)

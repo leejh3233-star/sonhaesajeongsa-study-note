@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TRACK, SUBJECTS } from "./course";
+import { QuestionView } from "./components/QuestionView";
 import papers from "./papers.json";
 import { isBoolean, isFiniteNumber, isString, isStringArray, readStored, usePersistentState } from "./persist";
 
@@ -85,7 +86,7 @@ function Draft({ paper }: { paper: Paper }) {
         <label className="font-black" htmlFor="paper-answer">내 답안</label>
         <span className="text-xs text-[var(--dim)]">{text.length.toLocaleString()}자</span>
       </div>
-      <textarea id="paper-answer" rows={9} className={field + " block w-full leading-7"}
+      <textarea id="paper-answer" rows={9} maxLength={100000} className={field + " block w-full leading-7"}
         value={text} onChange={e => setText(e.target.value)}
         placeholder={"문제에서 묻는 내용을 먼저 적어 보세요.\n\n1. 핵심 쟁점\n2. 근거와 풀이 과정\n3. 결론"} />
       {failed
@@ -106,11 +107,16 @@ export function PaperLab({ active }: { active: boolean }) {
   const [reviewOnly, setReviewOnly] = usePersistentState(scope + "review-only", false, isBoolean);
   const [current, setCurrent] = usePersistentState(scope + "current", "", isString);
   const [fullTime, setFullTime] = usePersistentState(scope + "full-time", false, isBoolean);
+  const [year, setYear] = usePersistentState(scope + "test-year", recentEnd, isFiniteNumber);
   const [page, setPage] = usePersistentState(scope + "page", 0, isFiniteNumber);
   const [more, setMore] = useState(false);
   const rows = useMemo(() => bank.filter(p => p.track === TRACK && p.subject === subject)
     .sort((a,b) => b.year - a.year || a.number - b.number), [subject]);
   const years = [...new Set(rows.map(p => p.year))];
+  const chosenYear = years.includes(year) ? year : years[0];
+  const selected = rows.filter(p => p.year === chosenYear);
+  const written = (p:Paper) => !!readStored(answerKey(p.id), "", isString).trim();
+  const resume = selected.find(p=>!written(p)) ?? selected[0];
   const recent = rows.filter(p => p.year >= recentStart);
   const counts = new Map<string, { points: number; n: number; years: Set<number> }>();
   for (const p of recent) {
@@ -133,6 +139,8 @@ export function PaperLab({ active }: { active: boolean }) {
   const pageRows = filtered.slice(index * size, (index + 1) * size);
   function jump(id = "") {
     setCurrent(id);
+    const item=rows.find(p=>p.id===id);
+    if (item) setYear(item.year);
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
   }
   function clear(nextPeriod = "recent") {
@@ -141,6 +149,7 @@ export function PaperLab({ active }: { active: boolean }) {
 
   if (paper) {
     const sheet = rows.filter(p => p.year === paper.year);
+    const pos = sheet.findIndex(q=>q.id===paper.id);
     const checked = marked.includes(paper.id);
     const timerName = fullTime ? `sheet:${subject}:${paper.year}` : `question:${paper.id}`;
     return (
@@ -153,21 +162,19 @@ export function PaperLab({ active }: { active: boolean }) {
             다시 풀기
           </label>
         </div>
-        <p className="mt-4 text-sm font-bold text-[var(--accent)]">{subject} · {paper.year}년 제{paper.round}회 · {paper.number}번 · {paper.points}점</p>
-        <h3 className="mt-1 text-xl font-black">{paper.topic}</h3>
-        <p className={dim + " mt-1"}>출제 주제 요약 · {paper.skill}</p>
-        <a href={paper.url} target="_blank" rel="noopener noreferrer" className={button + " " + primary + " mt-3 flex items-center justify-center"}>
-          시험지 PDF 열기 ↗
-        </a>
-        <p className="mt-1.5 text-xs leading-5 text-[var(--dim)]">공개 시험지 사본에서 {paper.number}번의 조건과 자료를 확인하세요.</p>
-        <div role="group" aria-label="같은 회차의 문항" className="mt-4 flex flex-wrap gap-1.5">
-          {sheet.map(p => (
-            <button type="button" key={p.id} aria-pressed={p.id === current}
-              className={button + " " + (p.id === current ? primary : secondary)} onClick={() => jump(p.id)}>
-              {p.number}번{marked.includes(p.id) ? " ★" : ""}
-            </button>
-          ))}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className={dim}>{subject} · {paper.year}년 제{paper.round}회</span>
+          <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-[var(--accent)] underline underline-offset-4">시험지 PDF 열기 ↗</a>
         </div>
+        <h3 className="mt-2 flex flex-wrap items-center gap-2 text-xl font-black" aria-live="polite">
+          {paper.number}번 / {sheet.length}문항
+          <span className="rounded-lg bg-[var(--tint)] px-2 py-1 text-sm text-[var(--accent)]">{paper.points}점</span>
+        </h3>
+        <QuestionView stage={2} subject={subject} year={paper.year} number={paper.number} url={paper.url}/>
+        <details key={paper.id} className="mt-2">
+          <summary className="font-bold text-[var(--dim)]">출제 주제 힌트 보기</summary>
+          <div className="rounded-xl bg-[var(--surface2)] p-3">{paper.topic} · {paper.skill}</div>
+        </details>
         <div className="mt-4 space-y-2 rounded-xl border border-[var(--border)] p-3">
           <div role="group" aria-label="시간 배분" className="grid grid-cols-2 gap-2">
             {["문항별", "과목 90분"].map((label, i) => (
@@ -181,6 +188,22 @@ export function PaperLab({ active }: { active: boolean }) {
           </p>
         </div>
         <Draft key={paper.id} paper={paper} />
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" className={button+" "+secondary} disabled={!pos} onClick={()=>jump(sheet[pos-1].id)}>← 이전 문제</button>
+          <button type="button" className={button+" "+primary} onClick={()=>jump(sheet[pos+1]?.id)}>
+            {pos+1===sheet.length ? "목록으로" : "다음 문제 →"}
+          </button>
+        </div>
+        <h4 className="mt-5 font-black">같은 회차의 문항</h4>
+        <div role="group" aria-label="같은 회차의 문항" className="mt-2 flex flex-wrap gap-1.5">
+          {sheet.map(p => (
+            <button type="button" key={p.id} aria-pressed={p.id === current}
+              className={button + " " + (p.id === current ? primary : secondary)} onClick={() => jump(p.id)}>
+              {p.number}번{marked.includes(p.id) ? " ★" : ""}{p.id!==current && written(p) ? " ✓" : ""}
+            </button>
+          ))}
+        </div>
+        <div className={dim+" mt-2"}>✓ 작성한 답안 · ★ 다시 풀기</div>
       </section>
     );
   }
@@ -195,7 +218,21 @@ export function PaperLab({ active }: { active: boolean }) {
               onClick={() => { if (s !== subject) { setSubject(s); clear(); setMore(false); } }}>{s}</button>
           ))}
         </div>
-        <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-black">한 문제씩 시험 보기</h3>
+          <select aria-label="한 문제씩 풀 연도" className={field} value={chosenYear} onChange={e=>setYear(Number(e.target.value))}>
+            {years.map(y=><option key={y} value={y}>{y}년</option>)}
+          </select>
+        </div>
+        <div className={dim+" mt-2"}>제{resume.round}회 · {selected.length}문항 · 답안 {selected.filter(written).length}개 작성</div>
+        <button type="button" className={button+" mt-3 w-full bg-[var(--base)] text-white"} onClick={()=>jump(resume.id)}>
+          {resume.number===1?"한 문제씩 풀기":resume.number+"번부터 이어 풀기"}
+        </button>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          {resume.number>1?<button type="button" className="font-bold text-[var(--accent)]" onClick={()=>jump(selected[0].id)}>1번부터 보기</button>:null}
+          <a className="mx-auto py-3 font-bold text-[var(--accent)] underline underline-offset-4" href={resume.url} target="_blank" rel="noopener noreferrer">시험지 PDF 열기 ↗</a>
+        </div>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-[var(--border)] pt-4">
           <h3 className="font-black">최근 5년 빈출 영역</h3>
           <span className="text-xs text-[var(--dim)]">{recentStart}–{recentEnd} · {recent.length}문항</span>
         </div>

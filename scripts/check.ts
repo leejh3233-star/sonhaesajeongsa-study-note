@@ -6,6 +6,8 @@ import writing from "../src/writing.json"
 import papers from "../src/papers.json"
 import first from "../src/firstIndex.json"
 import laws from "../src/laws.json"
+import regions from "../src/examRegions.json"
+import {paperSources} from "../src/paperSources"
 import cases from "../src/cases.json"
 import extra from "../src/extraFacts.json"
 import {EXAM_QUESTIONS, isConceptPractice, isAllAccepted} from "../src/lib/questions"
@@ -18,6 +20,30 @@ if(!which){
  unique(cases.map(c=>c.case));unique(laws.map(l=>l.title+'|'+l.article))
  for(const item of [...papers,...first,...cases,...laws,...extra])assert(['https:','http:'].includes(new URL(item.url).protocol))
  assert.equal(new Set(papers.map(p=>p.url)).size,115)
+ const byKey = new Map(Object.entries(regions))
+ const layout = [...first.map(p=>({ ...p, stage:1 })),...papers.filter(p=>p.number===1).map(p=>({
+   ...p,stage:2,count:papers.filter(q=>q.url===p.url).length
+ }))]
+ assert.equal(byKey.size,154);assert.equal(Object.keys(paperSources).length,154)
+ unique(layout.map(p=>p.url))
+ assert.equal(layout.reduce((sum,p)=>sum+p.count,0),2500)
+ for(const p of layout){
+   const id=[p.stage,p.subject,p.year].join('-')
+   const sheet=byKey.get(id)
+   assert(sheet && /^[0-9a-f]{64}$/.test(sheet.sha),id)
+   assert.equal(paperSources[sheet.sha],p.url)
+   assert.equal(new URL(p.url).origin,'https://pub-20e795e7fcc647eda231de8418f164b2.r2.dev')
+   assert.equal(sheet.items.length,p.count)
+   for(const item of sheet.items){
+     assert(item.length)
+     if(p.subject==='회계원리')assert(item.length>1&&item[0][0]===1)
+     for(const rect of item){
+       const [page,x,y,r,b]=rect
+       assert(rect.length===5&&rect.every(Number.isFinite)&&page>=1&&page<=sheet.pages&&x>=0&&y>=0&&x<r&&y<b,id)
+     }
+   }
+ }
+ console.log('시험지 154개 · 1차 1,560문항 · 2차 940문항 좌표 및 출처 확인')
  const sums=new Map<string,number>()
  for(const p of papers){
   assert(p.group&&p.topic&&p.points>0&&p.year===p.round+1977)

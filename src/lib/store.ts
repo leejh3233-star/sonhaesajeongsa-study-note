@@ -3,7 +3,7 @@ import {schedule,resetBook} from "./review"
 // 공부 기록 저장소 — 원본은 서버 SQLite(app.db)에 있던 것을 브라우저
 // localStorage로 옮겼다. Vercel에서는 서버 파일이 유지되지 않기 때문이다.
 // 콘텐츠(용어 248+160개, 기출 240문제)는 번들에 들어 있는 데이터 파일이라
-// 저장소가 아니라 코드에서 읽는다. 기록은 이 기기 브라우저에만 남는다.
+// 저장소가 아니라 코드에서 읽는다. 기본은 이 기기에 저장한다. 연동 시 허용한 항목만 계정별로 병합한다.
 import { GROUP_DEFS, TERMS } from "./catalog";
 import { EXAM_QUESTIONS, isConceptPractice } from "./questions";
 import { readStored, writeStored } from "../persist";

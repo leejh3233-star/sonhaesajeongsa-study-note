@@ -9,7 +9,7 @@ const run=async()=>{
  const test=async(width,height,idx)=>{
  const ctx=await b.newContext({viewport:{width,height},isMobile:width<600,hasTouch:true,locale:'ko-KR',colorScheme:width===390?'dark':'light',offline:true})
  const p=await ctx.newPage();p.setDefaultTimeout(3500);
- p.on('pageerror',e=>errors.push([width,e.message]));p.on('request',r=>{if(!r.url().startsWith('file:'))errors.push([width,'network'])});
+ p.on('pageerror',e=>errors.push([width,e.message]));p.on('request',r=>{if(!/^(?:file:|blob:null\/)/.test(r.url()))errors.push([width,'network'])});
  const btn=name=>p.getByRole('button',{name,exact:typeof name==='string'}).first()
  const check=async(label)=>{
    await p.waitForTimeout(55)

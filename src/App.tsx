@@ -1,3 +1,5 @@
+import {DeviceSync} from "./components/DeviceSync"
+import {StudyTime} from "./components/StudyTime"
 import {ReadingControls} from "./components/ReadingControls"
 import {choices as SUBJECTS,TRACK,eligible,tracks,chooseCourse,courseName} from "./course"
 import {WritingLab} from "./WritingLab"
@@ -183,6 +185,7 @@ function AppInner() {
   const [notice, setNotice] = useState("");
   const [cardLaunch, setCardLaunch] = useState<CardLaunch | null>(null);
   useEffect(()=>{const warn=()=>setNotice("이 기기에 저장할 공간이 부족해요. 브라우저의 저장 공간을 확인해 주세요.");window.addEventListener("study-storage-full",warn);return()=>window.removeEventListener("study-storage-full",warn)},[])
+  const [syncOpen,setSyncOpen]=useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false);
   // 앱 설치(홈 화면 추가) — 크롬·엣지는 설치 안내 이벤트가 오고,
   // 아이폰 사파리는 공유 메뉴에서 직접 추가한다.
@@ -420,6 +423,7 @@ function AppInner() {
         <header className="flex items-center gap-2 pt-3">
           <h1 className="brand"><span className="brandIcon"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M4 6a1 1 0 0 1 1-1l7 2 7-2a1 1 0 0 1 1 1v13l-8 2-8-2ZM12 7v14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/><path d="m7 11 2 2 6-7" fill="none" stroke="#ffdc65" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></span>손해사정사 <span className="brandSub">공부노트</span></h1>
           <ReadingControls/>
+          {location.protocol!=="file:"&&<DeviceSync open={syncOpen} onOpen={setSyncOpen}/>}
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
@@ -446,6 +450,7 @@ function AppInner() {
           if(TRACK!==t&&jobs.jobs.some(j=>j.status==="queued"||j.status==="running")&&!confirm("과정을 바꾸면 진행 중인 분석이 중단돼요. 이동할까요?"))return
           chooseCourse(t)}}>{courseName(t)}</button>)}
         </div>
+        <StudyTime excluded={settingsOpen || syncOpen || tab==="more"}/>
         {installGuideOpen && (
           <div className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
             <p className="font-black">📲 홈 화면에 앱으로 설치하기</p>

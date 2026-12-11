@@ -1,4 +1,5 @@
 import {PlainMeaning} from "./components/PlainMeaning"
+import { FirstSession } from "./components/FirstSession";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
@@ -159,6 +160,7 @@ export function Exam({
 }) {
   const queryClient = useQueryClient();
   const jobs = useJobs();
+  const [testing, setTesting] = usePersistentState("first:open", false, isBoolean);
   const [round, setRound] = usePersistentState<number>(
     "exam:round",
     49,
@@ -208,6 +210,7 @@ export function Exam({
     queryKey: ["exam"],
     queryFn: () => api.getExam({}),
     staleTime: 30_000,
+    enabled: !testing || jobs.focus?.tab === "exam",
   });
 
   const record = useMutation({
@@ -354,6 +357,7 @@ export function Exam({
     const q = questions.find((x) => x.id === focus.questionId);
     if (!q) return;
     focusHandledRef.current = focus.nonce;
+    setTesting(false);
     setRound(q.round);
     setSubject(q.subject);
     setStatus("all");
@@ -366,6 +370,7 @@ export function Exam({
   const currentIdForCache = current?.id;
   const currentHasBreakdown = current?.hasBreakdown ?? false;
   useEffect(() => {
+    if (testing) return;
     if (!currentIdForCache || isConceptPractice(currentIdForCache) || !currentHasBreakdown) return;
     if (breakdowns[currentIdForCache]) return;
     if (cacheTriedRef.current.has(currentIdForCache)) return;
@@ -383,7 +388,7 @@ export function Exam({
         }
       })
       .catch(() => {});
-  }, [currentIdForCache, currentHasBreakdown, breakdowns]);
+  }, [testing, currentIdForCache, currentHasBreakdown, breakdowns]);
 
   const gradable = questions.filter((q) => !isConceptPractice(q.id));
   const solved = gradable.filter((q) => pickedOf(q) !== null);
@@ -407,25 +412,38 @@ export function Exam({
     }
   };
 
+  if (testing) return <FirstSession running onRun={setTesting} />;
+  const start = (
+    <>
+      <h2 className="text-xl font-black">공통 1차 기출</h2>
+      <FirstSession running={false} onRun={setTesting} />
+      <FirstPapers />
+      <h3 className="mt-6 text-lg font-black">한 문제씩 정답 확인</h3>
+    </>
+  );
   if (exam.isPending) {
     return (
-      <p className="py-16 text-center text-[var(--dim)]">
-        실제 기출문제를 불러오는 중이에요…
-      </p>
+      <section className="mt-6">
+        {start}
+        <p className="py-16 text-center text-[var(--dim)]">연습 문제를 불러오는 중이에요…</p>
+      </section>
     );
   }
   if (exam.error || !exam.data) {
     return (
-      <div className="py-16 text-center">
-        <p className="mb-4">기출문제를 불러오지 못했어요.</p>
-        <button
-          type="button"
-          onClick={() => exam.refetch()}
-          className="rounded-full bg-[var(--accent)] px-5 py-2 font-bold text-[var(--on-accent)]"
-        >
-          다시 불러오기
-        </button>
-      </div>
+      <section className="mt-6">
+        {start}
+        <div className="py-16 text-center">
+          <p className="mb-4">연습 문제를 불러오지 못했어요.</p>
+          <button
+            type="button"
+            onClick={() => exam.refetch()}
+            className="rounded-full bg-[var(--accent)] px-5 py-2 font-bold text-[var(--on-accent)]"
+          >
+            다시 불러오기
+          </button>
+        </div>
+      </section>
     );
   }
 
@@ -444,11 +462,10 @@ export function Exam({
 
   return (
     <section aria-label="기출 분해" className="mt-6">
-      <h2 className="text-xl font-black">공통 1차 기출</h2>
+      {start}
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        제48·49회 {questions.length}문항을 풀어 보세요. 표시된 단어를 누르면 쉬운 뜻을 볼 수 있어요.
+        제48·49회 {questions.length}문항을 연습해요. 표시된 단어를 누르면 쉬운 뜻을 볼 수 있어요. 시험 답안은 별도로 저장돼요.
       </p>
-      <FirstPapers />
 
       <div className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
         <p className="font-black">

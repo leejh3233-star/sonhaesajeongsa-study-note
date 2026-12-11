@@ -1,0 +1,26 @@
+.q-view,.q-error,.q-wait{margin-top:12px;min-width:0;color:var(--text)}
+.q-view small,.q-wait,.q-error{font-size:14px;line-height:1.6;color:var(--dim)}
+.q-error,.q-wait{padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface2)}
+.q-wait{display:grid;place-items:center;min-height:130px}
+.q-error a{color:var(--accent);text-decoration:underline}
+.q-error input{max-width:100%;margin-top:8px}
+.q-error input::file-selector-button{border:1px solid var(--border);background:var(--surface);color:var(--accent);min-height:44px;border-radius:9px;padding:5px}
+.q-tools,.q-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:9px 0}
+.q-tools>div{display:flex;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:3px;flex-wrap:wrap}
+.q-tools button,.q-controls button{font-weight:700;border-radius:9px;min-height:42px;min-width:42px;padding:6px 11px;color:var(--dim)}
+.q-tools button[aria-pressed=true],.q-error button{background:var(--base);color:white}
+.q-controls{justify-content:center;padding-block:2px}
+.q-controls button{background:var(--surface2);color:var(--accent);border:1px solid var(--border)}
+.q-controls button:disabled{opacity:.35}
+.q-frame{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:10px;background:white;padding:6px}
+.q-fragment{width:100%;position:relative;color:#35455c;line-height:1.2;overflow:hidden}
+.q-fragment span{position:absolute;inset:0;display:grid;place-items:center;font-size:14px}
+.q-fragment canvas{display:block;width:100%;height:auto;max-width:none;position:relative}
+.q-continued{background:#eef3fa;color:#30415c;padding:6px 10px;font-size:14px;font-weight:700;margin:5px 0}
+.q-words{padding:13px 0 6px;border-block:1px solid var(--border);word-break:normal}
+.q-words p{white-space:pre-wrap;margin-bottom:.8em}
+.q-words p:last-child{margin-bottom:0}
+.q-words p:first-child{font-weight:700}
+.q-words .q-option{padding:.5em .65em;background:var(--surface2);border-radius:10px;margin-bottom:.45em}
+.q-option::first-letter{font-weight:800;color:var(--accent)}
+.q-note{background:var(--tint);color:var(--text);font-size:15px;font-weight:600;line-height:1.6;padding:10px 12px;border-radius:10px;margin-bottom:12px}
