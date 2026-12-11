@@ -39,6 +39,16 @@ const annotation: JsonSchema = {
 };
 
 export const TASK_SCHEMAS: Record<string, JsonSchema> = {
+  paperSolution: {
+    type: "object",
+    properties: {
+      answer: { type: "string", description: "학습용 답안. 판단할 수 없는 항목은 이유와 함께 명시" },
+      explanation: { type: "string", description: "문제 조건에 따라 정답과 오답을 구분하는 근거 또는 소문항별 풀이와 계산" },
+      check: { type: "string", description: "오답을 막기 위해 대조할 조건과 불확실한 전제" },
+    },
+    required: ["answer", "explanation", "check"],
+  },
+
   ping: {
     type: "object",
     properties: { ok: { type: "boolean" } },

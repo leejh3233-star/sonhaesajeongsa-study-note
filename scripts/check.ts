@@ -1,4 +1,6 @@
 // Bun으로 실행한다. 사용자 데이터나 외부 서비스에 연결하지 않는다.
+import {archivedAnswer,archivedSource} from "../src/lib/answerKeys"
+import {paperSolutions,writingSteps} from "../src/lib/paperExamples"
 import assert from "node:assert/strict"
 import {spawnSync} from "node:child_process"
 import paired from "../src/firstLook.json"
@@ -20,6 +22,16 @@ if(!which){
  unique(cases.map(c=>c.case));unique(laws.map(l=>l.title+'|'+l.article))
  for(const item of [...papers,...first,...cases,...laws,...extra])assert(['https:','http:'].includes(new URL(item.url).protocol))
  assert.equal(new Set(papers.map(p=>p.url)).size,115)
+ for(const p of first.filter(p=>archivedSource(p.round))){
+  assert.equal(p.count,40)
+  for(let n=1;n<=p.count;n++)assert([1,2,3,4].includes(archivedAnswer(p.round,p.subject,n)??0))
+ }
+ assert.equal(first.filter(p=>archivedSource(p.round)).length,6)
+ for(const [id,example] of Object.entries(paperSolutions)){
+  assert(papers.some(p=>p.id===id),id)
+  assert(example.answer.trim()&&example.explanation.trim()&&example.source.trim()&&new URL(example.url).protocol==="https:",id)
+ }
+ for(const p of papers)assert(writingSteps(p).length>0,p.id)
  const byKey = new Map(Object.entries(regions))
  const layout = [...first.map(p=>({ ...p, stage:1 })),...papers.filter(p=>p.number===1).map(p=>({
    ...p,stage:2,count:papers.filter(q=>q.url===p.url).length

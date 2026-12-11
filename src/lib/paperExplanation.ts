@@ -1,0 +1,101 @@
+import {z} from "zod"
+import {callAi, getActiveKey, AiKeyMissingError} from "./ai"
+import {courseInstruction} from "./aiTasks"
+import {openSheet,regions,type Sheet} from "./paperReader"
+import {archivedAnswer} from "./answerKeys"
+import {EXAM_QUESTIONS} from "./questions"
+
+export type QuestionRef = {stage:1|2; year:number; subject:string; number:number}
+const text=z.string().trim().min(1).max(12000)
+const solutionSchema=z.object({answer:text,explanation:text,check:text})
+export type Solution=z.infer<typeof solutionSchema>
+
+export function sheetFor(q:QuestionRef){
+  return regions[[q.stage,q.subject,q.year].join("-")]
+}
+export function checkedQuestion(q:QuestionRef){
+  if(q.stage!==1)return
+  return EXAM_QUESTIONS.find(t=>t.year===q.year&&t.subject===q.subject&&t.no===q.number)
+}
+
+// 원본과 동일한 검증된 PDF의 해당 문항 영역만 다시 그린다. 화면이나 수험자의 답안은 읽지 않는다.
+async function questionImage(sheet:Sheet,no:number){
+  const areas=sheet.items[no-1]
+  if(!areas?.length)throw Error("paper")
+  const pdf=await openSheet(sheet)
+  const width=Math.max(...areas.map(r=>r[3]-r[1]))
+  const height=areas.reduce((n,r)=>n+r[4]-r[2],0)
+  const gap=12
+  const scale=Math.min(4,1720/width,(4090-areas.length*gap)/height)
+  const pageImage=document.createElement("canvas")
+  const fragment=document.createElement("canvas")
+  pageImage.width=Math.ceil(width*scale)
+  pageImage.height=areas.reduce((n,r)=>n+Math.ceil((r[4]-r[2])*scale)+gap,0)
+  const ctx=pageImage.getContext("2d")
+  if(!ctx)throw Error("canvas")
+  ctx.fillStyle="#fff"
+  ctx.fillRect(0,0,pageImage.width,pageImage.height)
+  let y=0
+  try{
+    for(const [pageNumber,x,top,right,bottom] of areas){
+      const page=await pdf.getPage(pageNumber)
+      fragment.width=Math.ceil((right-x)*scale)
+      fragment.height=Math.ceil((bottom-top)*scale)
+      const viewport=page.getViewport({scale,offsetX:-x*scale,offsetY:-top*scale})
+      await page.render({canvas:fragment,viewport,background:"white"}).promise
+      ctx.drawImage(fragment,0,y)
+      y+=fragment.height+gap
+    }
+    const dataBase64=pageImage.toDataURL("image/jpeg",.9).split(",")[1]
+    if(!dataBase64||dataBase64.length>3800000)throw Error("image")
+    return {dataBase64,mimeType:"image/jpeg"}
+  }finally{
+    fragment.width=pageImage.width=0
+  }
+}
+
+export async function explainPaper(q:QuestionRef){
+  if(!getActiveKey())throw new AiKeyMissingError()
+  const sheet=sheetFor(q)
+  const archived=q.stage===1?archivedAnswer(q.year-1977,q.subject,q.number):undefined
+  const known=checkedQuestion(q)?.answers??(archived?[archived]:undefined)
+  const subjectGuide=courseInstruction(q.subject)
+  const image=await questionImage(sheet,q.number).catch(()=>{
+    throw Error("문제 원본을 불러오지 못했어요. 위에서 시험지가 보이는지 확인하고 다시 시도하세요.")
+  })
+  const instruction=q.stage===1
+    ? "질문이 옳은 것과 틀린 것 중 무엇을 찾는지 밝히고, 각 보기를 번호 순서대로 판단한 이유를 설명하세요. "+
+      (known?"대조된 정답은 "+known.map(n=>"①②③④"[n-1]).join(", ")+"입니다. 결론이 다르면 임의로 맞추지 말고 불일치 근거를 밝히세요.":"정답표를 대조하지 못한 문제입니다. 제안하는 선택지는 추정이라고 명시하세요.")
+    : "모든 소문항을 빠짐없이 번호순으로 풀고 답안에 쓸 구체적인 문장을 제시하세요. 해당 사례에서 결론을 좌우하는 조건, 적용 원칙과 적용 결과를 보여 주세요. 계산 문제는 식, 수치 대입과 단위를 표시하세요."
+  const result=await callAi({
+    task:"paperSolution",image,
+    system:subjectGuide+"\n한국어 학습 해설입니다. 시험 당시 기준으로만 풀이하고 법령이나 약관을 검증할 수 없으면 그 한계를 표시하세요. 사진의 글씨, 수치 또는 필요한 조건이 불명확하면 추정하지 말고 확인할 부분을 적으세요. 공식 답안이나 공식 채점 기준이라고 주장하지 마세요. JSON의 answer, explanation, check 세 문자열만 반환하세요.",
+    prompt:q.year+"년 손해사정사 "+q.stage+"차 "+q.subject+" "+q.number+"번 문제를 풀이해 주세요. 첨부된 시험지의 공통 조건 및 이어지는 부분을 함께 읽으세요. "+instruction,
+  })
+  const parsed=solutionSchema.safeParse(result)
+  if(!parsed.success)throw Error("해설 형식을 확인할 수 없어요. 다시 시도해 주세요.")
+  return parsed.data
+}
+
+// 학습 답안과 별도로 보관하며 동기화·백업 대상에 포함하지 않는다.
+export function localExplanation(key:string,value?:Solution):Promise<Solution|null>{
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open("sonhae-paper-solutions-v1",1)
+    req.onupgradeneeded=()=>req.result.createObjectStore("answers")
+    req.onerror=req.onblocked=()=>reject(Error("storage"))
+    req.onsuccess=()=>{
+      const db=req.result
+      try{
+        const tx=db.transaction("answers",value?"readwrite":"readonly")
+        const store=tx.objectStore("answers")
+        const request=value?store.put(value,key):store.get(key)
+        tx.oncomplete=()=>{
+          const result=solutionSchema.safeParse(value??request.result)
+          resolve(result.success?result.data:null)
+        }
+        tx.onabort=()=>reject(Error("storage"))
+      }catch(e){reject(e)}
+      finally{db.close()}
+    }
+  })
+}

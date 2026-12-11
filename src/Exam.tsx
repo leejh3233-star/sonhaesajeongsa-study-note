@@ -1,4 +1,5 @@
 import {PlainMeaning} from "./components/PlainMeaning"
+import { AllAcceptedNote, ConceptNote, correctionNotes } from "./components/FirstAnswer";
 import { FirstSession } from "./components/FirstSession";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -87,38 +88,6 @@ function Passage({ q, words }: { q: Question; words: string[] }) {
         </>
       ) : <p className="whitespace-pre-wrap">{highlight(q.passage, words)}</p>}
     </div>
-  );
-}
-
-const correctionNotes:Record<string,[string,string]>={
- "49-보험업법-14":["제85조의4에 따르면 고충처리위원을 둔 경우 고객응대직원을 위한 전담 고충처리위원을 선임하거나 위촉해야 해요. 별도 기구까지 항상 둬야 한다는 표현을 확인하세요.","https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=04&joNo=0085&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
- "49-보험업법-27":["제118조에서 매월의 업무보고서를 받는 곳은 금융위원회예요. 제출 기한은 다음 달 말일이에요.","https://www.law.go.kr/lsLawLinkInfo.do?chrClsCd=010202&lsJoLnkSeq=1000735046"],
- "49-보험업법-32":["제128조에서 금융감독원의 확인과 보험요율 산출기관 또는 독립계리업자의 검증확인서를 구분하세요.","https://law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0128&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
- "49-손해사정이론-35":["확정표 손해사정이론 열에서 ③을 확인했어요. 잔존물 관련 실무와 보험자가 대위로 취득하는 권리를 구분하세요. 공식 해설은 확인하지 못했어요.","https://certi.kidi.or.kr/"],
- "49-손해사정이론-37":["확정표 손해사정이론 열의 답은 ③이에요. 사고가 한 번 일어난 뒤에도 보장이 계속되는 계약을 떠올려 보세요(상법 제649조 제2항). 공식 해설은 확인하지 못했어요.","https://certi.kidi.or.kr/"]
-}
-function ConceptNote({ id }: { id: string }) {
-  return (
-    <details className="mt-4 rounded-2xl bg-[var(--surface2)] p-4">
-      <summary className="cursor-pointer font-black text-[var(--accent)]">쉬운 말로 개념 보기</summary>
-      {id === "49-보험계약법-40" ? (
-        <div className="mt-2 space-y-2 leading-relaxed">
-          <p>소멸시효를 볼 땐 ‘몇 년인가’와 ‘언제부터 세는가’를 따로 생각해요.</p>
-          <p>보험금청구권의 시효는 3년이에요. 책임보험에서는 특별한 사정이 없다면 내가 남에게 물어줄 책임이 확정돼 보험금을 청구할 수 있게 된 때부터 세요.</p>
-          <p>예를 들어 사고는 3월에 났지만 배상책임이 6월 화해로 처음 확정됐다면, 이 사례에서는 6월부터 세는 거예요.</p>
-          <p className="flex flex-wrap gap-3 text-sm font-bold text-[var(--accent)]">
-            <a href="https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1017094811" target="_blank" rel="noopener noreferrer" className="underline">상법 제662조</a>
-            <a href="https://www.law.go.kr/precInfoP.do?precSeq=160791" target="_blank" rel="noopener noreferrer" className="underline">대법원 2002다30206 · 기산점</a>
-          </p>
-        </div>
-      ) : (
-        <p className="mt-2 leading-relaxed">
-          시험지 사본의 확률 합이 1.1이라 비채점으로 두었어요. 확정표는 ①이지만 이 표를 정상적인 확률분포로 외우지 마세요. 정액공제는 약속한 금액만큼 내가 먼저 부담하는 방식이에요.
-          400만 원을 공제한다면 손해가 100만 원일 때는 보험금이 없고, 500만 원이면 100만 원, 800만 원이면 400만 원이 남아요.
-          이처럼 경우마다 지급액을 먼저 구한 뒤 각각의 확률을 곱해 더해요.
-        </p>
-      )}
-    </details>
   );
 }
 
@@ -739,10 +708,7 @@ export function Exam({
               <a className="underline" href={correctionNotes[current.id][1]} target="_blank" rel="noopener noreferrer">근거 확인 ↗</a>
             </div>}
             {currentPicked !== null && isAllAccepted(current.id) && (
-              <div role="status" className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-                <p className="font-black">모든 보기가 정답으로 인정된 문항이에요.</p>
-                <p className="mt-1">소득을 만 원 단위로 놓고 계산해 볼까요? 가입 전에는 0.4 × √100 + 0.6 × √900 = 22예요. 가입 후에는 사고가 나든 안 나든 소득이 400만 원이므로 효용은 √400 = 20이에요.</p>
-              </div>
+              <AllAcceptedNote />
             )}
             {currentPicked !== null && !isAllAccepted(current.id) && (
               <p

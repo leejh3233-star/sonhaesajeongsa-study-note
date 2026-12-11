@@ -174,8 +174,8 @@ async function verify(browser, home, width) {
     await page.getByRole('group', {name:'1번 답 선택'}).getByRole('button').first().click()
     await click('답안표')
     await click('시험 마치기')
-    await page.getByText('내 답안', {exact:true}).waitFor()
-    assert.equal(await page.getByText(/채점 결과/).count(), 0)
+    await page.getByText(/채점 결과 · 40문항 중 0개 정답/).waitFor()
+    await page.getByText(/오답 1 · 미응답 39/).waitFor()
     console.log(width, 'PASS 1차 글자·원본·공통 조건·저장·채점·오프라인')
 
     await second('신체', '의학이론')

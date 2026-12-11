@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TRACK, SUBJECTS } from "./course";
 import { QuestionView } from "./components/QuestionView";
+import { SecondAnswer } from "./components/SecondAnswer";
 import papers from "./papers.json";
 import { isBoolean, isFiniteNumber, isString, isStringArray, readStored, usePersistentState } from "./persist";
 
@@ -188,6 +189,7 @@ export function PaperLab({ active }: { active: boolean }) {
           </p>
         </div>
         <Draft key={paper.id} paper={paper} />
+        <SecondAnswer key={"solution-"+paper.id} paper={paper} />
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button type="button" className={button+" "+secondary} disabled={!pos} onClick={()=>jump(sheet[pos-1].id)}>← 이전 문제</button>
           <button type="button" className={button+" "+primary} onClick={()=>jump(sheet[pos+1]?.id)}>

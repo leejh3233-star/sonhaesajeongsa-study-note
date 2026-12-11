@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
 import firstIndex from "../firstIndex.json";
+import { archivedAnswer, archivedSource } from "../lib/answerKeys";
 import { EXAM_QUESTIONS, isAllAccepted, isConceptPractice } from "../lib/questions";
 import { isBoolean, readStored, scrollPageToTop, usePersistentState } from "../persist";
+import { FirstAnswer } from "./FirstAnswer";
 import { QuestionView } from "./QuestionView";
 
 type Paper = (typeof firstIndex)[number];
@@ -18,6 +20,10 @@ function validAnswers(v: unknown): v is Answer[] {
     && validNo(Number(a.questionId)) && String(Number(a.questionId)) === a.questionId
     && Number.isInteger(a.picked) && a.picked >= 1 && a.picked <= 4)
     && new Set(v.map(a => a.questionId)).size === v.length;
+}
+
+function hasKey(round:number) {
+  return round === 48 || round === 49 || !!archivedSource(round);
 }
 
 const box = "mt-3 min-w-0 rounded-[var(--radius)] bg-[var(--surface)] p-3 shadow-sm sm:p-4";
@@ -60,7 +66,7 @@ export function FirstSession({ running, onRun }: { running: boolean; onRun: (run
         </label>
       </div>
       <div className={caption + " mt-3"} aria-live="polite">
-        제{paper.round}회 · {paper.round >= 48 ? "시험을 마치면 채점해요." : "정답표 미확인 · 답안만 저장해요."}
+        제{paper.round}회 · {hasKey(paper.round) ? "시험을 마치면 채점해요." : "정답표 미확인 · 답안만 저장해요."}
         {done > 0 && <div className="font-bold">{done}문항 응답 · {paper.count - done}문항 미응답</div>}
       </div>
       <button type="button" className={primary + " mt-3 w-full"} onClick={() => change(true)}>
@@ -77,21 +83,32 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
   const [answers, setAnswers] = usePersistentState<Answer[]>(answersKey(paper), [], validAnswers);
   const [no, setNo] = usePersistentState(cursorKey(paper), 1, validNo);
   const [finished, setFinished] = usePersistentState(resultKey(paper), false, isBoolean);
+  const [seen, setSeen] = usePersistentState<number[]>(`first:revealed:${year}:${subject}`, [],
+    (v):v is number[] => Array.isArray(v) && v.length <= count && v.every(validNo) && new Set(v).size === v.length);
   const [sheet, setSheet] = useState(finished && answers.length > 0);
   const [confirmReset, setConfirmReset] = useState(false);
   const review = finished && answers.length > 0;
-  const graded = round === 48 || round === 49;
+  const source = archivedSource(round);
   const chosen = new Map(answers.map(a => [Number(a.questionId), a.picked]));
   const all = Array.from({length:count}, (_,i) => i + 1);
   const missing = all.filter(n => !chosen.has(n));
   const key = new Map(EXAM_QUESTIONS.filter(q => q.round === round && q.subject === subject
     && !isConceptPractice(q.id) && !isAllAccepted(q.id) && q.answers.length === 1)
     .map(q => [q.no, q.answers[0]]));
+  if (source) for (const n of all) {
+    const answer = archivedAnswer(round, subject, n);
+    const id = `${round}-${subject}-${n}`;
+    if (answer && !key.has(n) && !isAllAccepted(id) && !isConceptPractice(id)) key.set(n, answer);
+  }
+  const graded = key.size > 0;
   const right = all.filter(n => key.has(n) && chosen.get(n) === key.get(n)).length;
   const wrong = all.filter(n => key.has(n) && chosen.has(n) && chosen.get(n) !== key.get(n));
   function status(n: number) {
     if (!graded) return "";
-    if (!key.has(n)) return isAllAccepted(`${round}-${subject}-${n}`) ? "전항 인정 · 채점 제외" : "개념 연습 · 채점 제외";
+    if (!key.has(n)) {
+      const id = `${round}-${subject}-${n}`;
+      return isAllAccepted(id) ? "전항 인정 · 채점 제외" : isConceptPractice(id) ? "개념 연습 · 채점 제외" : "채점 제외";
+    }
     return !chosen.has(n) ? "미응답" : chosen.get(n) === key.get(n) ? "정답" : "오답";
   }
   function show(next: number | "sheet") {
@@ -140,6 +157,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
             {review && graded && <div className={caption + " mt-1"}>
               오답 {wrong.length} · 미응답 {key.size - right - wrong.length} · 채점 제외 {count-key.size}
               <div>확정답안 공개 사본 기준이에요. 채점에서 빠진 문항은 ‘제외’로 표시해요.</div>
+              {source && <a className={link} href={source} target="_blank" rel="noopener noreferrer">제{round}회 확정답안 사본 ↗</a>}
             </div>}
             {!graded && <div className={caption + " mt-1"}>확정답안을 대조하지 못해 채점하지 않아요. <a href="https://certi.kidi.or.kr/" className={link} target="_blank" rel="noopener noreferrer">보험개발원에서 확인 ↗</a></div>}
             <div className="mt-3 flex flex-wrap gap-2">
@@ -148,29 +166,31 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
               {review && wrong.length > 0 && <button type="button" className={primary} onClick={() => show(wrong[0])}>오답 {wrong[0]}번 보기</button>}
               {review && <button type="button" className={soft} onClick={() => {setFinished(false);show(missing[0] ?? no)}}>답안 수정</button>}
             </div>
+            {seen.length > 0 && <div className={caption + " mt-3"}>시험 중 답안·해설 확인 {seen.length}문항{graded && " · 점수는 선택한 답을 기준으로 계산해요."}</div>}
             <div className={caption + " mt-4"}>번호를 누르면 그 문제로 이동해요.</div>
             <div role="group" aria-label="시험 문제 번호" className="mt-2 grid grid-cols-5 gap-1 sm:grid-cols-8">
               {all.map(n => {
                 const mark = chosen.get(n);
                 const verdict = review && graded ? status(n) : "";
                 return <button key={n} type="button" onClick={()=>show(n)} aria-current={n===no ? "step" : undefined}
-                  aria-label={`${n}번 문제 · ${mark ? labels[mark-1] : "미응답"} ${verdict}`}
+                  aria-label={`${n}번 문제 · ${mark ? labels[mark-1] : "미응답"} ${verdict}${seen.includes(n) ? " · 해설 확인" : ""}`}
                   className={"flex min-h-14 flex-col items-center rounded-xl border py-1 tabular-nums " +
                     (n===no ? "border-[var(--accent)] " : "border-[var(--border)] ") +
                     (mark ? "bg-[var(--tint)] text-[var(--accent)]" : "text-[var(--dim)]")}>
                   <span className="text-xs">{n}번</span>
                   <b className="text-lg">{mark ? labels[mark-1] : "–"}</b>
+                  {seen.includes(n) && <span className="text-xs font-bold">해설</span>}
                   {verdict && <span className="text-xs font-bold">{key.has(n) ? verdict : "제외"}</span>}
                 </button>;
               })}
             </div>
             {confirmReset ? <div className="mt-4 space-y-2">
-              <div className="text-sm">이 시험의 답안 {answers.length}개를 지우고 1번부터 풀까요?</div>
+              <div className="text-sm">이 시험의 답안 {answers.length}개와 해설 확인 표시를 지우고 1번부터 풀까요?</div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className={soft} onClick={()=>setConfirmReset(false)}>취소</button>
-                <button type="button" className={primary} onClick={()=>{setAnswers([]);setFinished(false);show(1)}}>답안 지우기</button>
+                <button type="button" className={primary} onClick={()=>{setAnswers([]);setSeen([]);setFinished(false);show(1)}}>답안 지우기</button>
               </div>
-            </div> : answers.length > 0 && <button type="button" className={soft + " mt-4 w-full"} onClick={()=>setConfirmReset(true)}>이 시험 다시 풀기</button>}
+            </div> : (answers.length > 0 || seen.length > 0) && <button type="button" className={soft + " mt-4 w-full"} onClick={()=>setConfirmReset(true)}>이 시험 다시 풀기</button>}
           </>
         ) : (
           <>
@@ -191,6 +211,9 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
                 </button>)}
               </div>
             </>}
+            <FirstAnswer key={no} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
+              answer={key.get(no)} source={source} seen={seen.includes(no)} reviewing={review}
+              onReveal={() => setSeen(previous => previous.includes(no) ? previous : [...previous, no])} />
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" disabled={no===1} className={soft} onClick={()=>show(no-1)}>← 이전 문제</button>
               <button type="button" className={primary} onClick={()=>show(no===count ? "sheet" : no+1)}>

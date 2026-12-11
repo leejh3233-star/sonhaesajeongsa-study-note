@@ -125,7 +125,7 @@ export class AiKeyMissingError extends Error {
   }
 }
 
-export type AiTask = "ping" | "decodeGen" | "breakdownGen" | "photo" | "essay";
+export type AiTask = "ping" | "decodeGen" | "breakdownGen" | "photo" | "essay" | "paperSolution";
 
 export interface AiCallArgs {
   task: AiTask;

@@ -55,7 +55,7 @@ const focus: Partial<Record<CourseSubject, string>> = {
   "구조·정비": "자동차의 구조·작동 원리, 손상 양상과 정비 판단의 근거를 구별하세요.",
 };
 
-function courseInstruction(subject: string): string {
+export function courseInstruction(subject: string): string {
   if (subject !== "" && !eligible(subject)) throw new Error("현재 과정의 과목을 다시 선택해 주세요.");
   return [
     `당신은 손해사정사 ${courseName(TRACK)} 선생님입니다. 범위는 ${subject || SUBJECTS.join(", ")}입니다.`,
