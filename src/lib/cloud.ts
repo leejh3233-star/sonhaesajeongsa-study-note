@@ -45,7 +45,12 @@ export async function requestMail(email:string){
   localStorage.setItem(pending,normal(email))
 }
 async function enable(session:Session|null,email:string){
-  const user=check(session,email).user
+  // SDK가 저장한 세션이라도 요청한 이메일과 이 기기의 기존 소유자를 먼저 대조한다.
+  if(!session?.user.email||normal(session.user.email)!==normal(email)){
+    if(session)await client().signOut({scope:'local'}).catch(()=>{})
+    throw Error('account')
+  }
+  const user=session.user
   const owner=localStorage.getItem(bound)
   if(owner&&owner!==user.id){
     await client().signOut({scope:'local'})
@@ -56,32 +61,66 @@ async function enable(session:Session|null,email:string){
   clearPending()
   return user.email!
 }
-export async function viaCode(input:string){
-  const email=pendingEmail(),token=input.trim()
-  if(!email)throw Error('expired')
-  const parse=()=>{
-    if(/^\d{4,12}$/.test(token))return {type:'email' as const,token,email}
-    // 메일 양식이 링크인 경우 인증 토큰만 같은 프로젝트로 보낸다.
-    let link:URL
-    try{link=new URL(token)}catch{throw Error('link')}
-    if(link.origin!==serverURL||link.pathname!=='/auth/v1/verify'||
-      !['signup','magiclink','email'].includes(link.searchParams.get('type')||''))throw Error('link')
-    const hash=link.searchParams.get('token')
-    if(!hash||!/^[A-Za-z0-9_-]{24,256}$/.test(hash))throw Error('link')
-    return {type:'email' as const,token_hash:hash}
+// 초기 기본 설정으로 보낸 메일의 반환 주소도 복구할 수 있게 한다.
+// 붙여 넣은 주소는 열지 않는다. 교환에는 원래 브라우저의 PKCE 검증값이 필요하다.
+type ReturnCode={code:string;flowId?:string}
+function returnCode(url:URL):ReturnCode{
+  if((url.origin!==location.origin&&url.origin!=='http://localhost:3000')||
+    url.pathname!=='/'||url.username||url.password)throw Error('link')
+  const query=url.searchParams,fragment=new URLSearchParams(url.hash.slice(1))
+  for(const params of [query,fragment]){
+    if(params.has('error')||params.has('error_code')){
+      throw Error(params.get('error_code')==='otp_expired'?'expired':'redirect_failed')
+    }
   }
-  const {data,error}=await client().verifyOtp(parse())
+  const code=query.get('code'),flowId=query.get('sb_flow_id')??undefined
+  if(!code||!/^[a-zA-Z0-9_-]{22,256}$/.test(code)||query.getAll('code').length!==1||
+    (flowId!==undefined&&(!/^[a-zA-Z0-9_-]{8,64}$/.test(flowId)||query.getAll('sb_flow_id').length!==1)))throw Error('link')
+  return {code,flowId}
+}
+async function exchange({code,flowId}:ReturnCode,email:string){
+  const {data,error}=await client().exchangeCodeForSession(code,flowId?{flowId}:undefined)
   if(error)throw error
   return enable(data.session,email)
 }
-export async function viaRedirect(){
-  const url=new URL(location.href),code=url.searchParams.get('code'),email=pendingEmail()
-  if(!code||!email)return null
-  url.searchParams.delete('code')
-  history.replaceState(history.state,'',url)
-  const {data,error}=await client().exchangeCodeForSession(code)
+export async function viaCode(input:string){
+  const email=pendingEmail(),token=input.trim()
+  if(!email)throw Error('expired')
+  if(/^\d{4,12}$/.test(token)){
+    const {data,error}=await client().verifyOtp({type:'email',token,email})
+    if(error)throw error
+    return enable(data.session,email)
+  }
+  let link:URL
+  try{link=new URL(token)}catch{throw Error('link')}
+  if(link.origin!==serverURL)return exchange(returnCode(link),email)
+  if(link.username||link.password||link.pathname!=='/auth/v1/verify'||
+    !['signup','magiclink','email'].includes(link.searchParams.get('type')||''))throw Error('link')
+  const hash=link.searchParams.get('token')
+  if(!hash||!/^[A-Za-z0-9_-]{24,256}$/.test(hash)||link.searchParams.getAll('token').length!==1)throw Error('link')
+  const {data,error}=await client().verifyOtp({type:'email',token_hash:hash})
   if(error)throw error
   return enable(data.session,email)
+}
+
+export async function viaRedirect(){
+  const url=new URL(location.href),fragment=new URLSearchParams(url.hash.slice(1))
+  const hasError=(params:URLSearchParams)=>params.has('error')||params.has('error_code')
+  if(!url.searchParams.has('code')&&!hasError(url.searchParams)&&!hasError(fragment))return null
+  const clean=new URL(url)
+  for(const key of ['code','sb_flow_id','error','error_code','error_description','error_uri'])clean.searchParams.delete(key)
+  if(hasError(fragment))clean.hash=''
+  history.replaceState(history.state,'',clean)
+  const auth=returnCode(url)
+  const email=pendingEmail()
+  if(!email){
+    // 메일 앱이 별도 브라우저를 열었을 때는 코드를 쓰지 않고 처음 요청한 창으로 돌려보낸다.
+    const forward=new URL('/',location.origin)
+    forward.searchParams.set('code',auth.code)
+    if(auth.flowId)forward.searchParams.set('sb_flow_id',auth.flowId)
+    return {kind:'forward' as const,address:forward.href}
+  }
+  return {kind:'connected' as const,email:await exchange(auth,email)}
 }
 export async function disconnect(){
   localStorage.removeItem(enabled)

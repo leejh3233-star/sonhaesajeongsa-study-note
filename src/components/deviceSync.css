@@ -13,3 +13,6 @@
 .link-box [role=status]{color:var(--accent);font-weight:600;padding-top:8px}
 .link-box small{font-size:14px;padding-top:10px;border-top:1px solid var(--border)}
 @media(max-width:420px){.link-trigger svg{display:none}.link-box{padding:14px}}
+.link-help{margin-block:10px;background:var(--surface2);padding:10px 12px;border-radius:12px}
+.link-help summary{cursor:pointer;font-size:15px;font-weight:750;color:var(--accent)}
+.link-box [role=status]:not(:empty){margin-bottom:10px}
