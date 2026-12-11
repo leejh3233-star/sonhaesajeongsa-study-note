@@ -1,7 +1,7 @@
 .link-trigger{display:inline-flex;gap:4px;align-items:center;min-height:44px;color:var(--accent);font-size:14px;padding:0 5px;font-weight:750}
 .link-box{margin:auto;width:min(440px,94vw);max-height:90dvh;border:none;background:var(--surface);border-radius:22px;padding:20px;color:var(--text);line-height:1.65;overflow:auto;overflow-wrap:anywhere}
 .link-box::backdrop{background:rgba(6,16,40,.55)}
-.link-title,.link-modes{display:flex;justify-content:space-between;gap:4px;align-items:center;margin-bottom:10px}
+.link-title{display:flex;justify-content:space-between;gap:4px;align-items:center;margin-bottom:10px}
 .link-title h2{font-size:22px;font-weight:850}
 .link-box p,.link-box small{display:block;margin:10px 0;color:var(--dim);font-size:15px;word-break:keep-all}
 .link-box label{display:block;margin:12px 0;font-weight:700}
@@ -9,8 +9,6 @@
 .link-box input{min-width:0;margin:4px 0;border:1px solid var(--border);font-weight:500}
 .link-box button:disabled{opacity:.6}
 .link-box .link-title button{width:auto;font-size:14px}
-.link-box .link-modes button{flex:1;padding:8px 2px;font-size:14px}
-.link-box button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
 .link-box .link-main,.link-issue button{background:var(--base);color:white;margin:10px 0}
 .link-box [role=status]{color:var(--accent);font-weight:600;padding-top:8px}
 .link-box small{font-size:14px;padding-top:10px;border-top:1px solid var(--border)}

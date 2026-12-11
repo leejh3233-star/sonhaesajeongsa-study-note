@@ -2,12 +2,18 @@ import { AuthClient, type Session } from '@supabase/auth-js'
 import {serverURL,publishable} from './cloudConfig'
 import {collectSync,mergeSync} from './deviceRecords'
 
-const authKey='sonhae:note-auth'
-const bound='sonhae:note-owner'
-const enabled='sonhae:note-linked'
-const pending='sonhae:note-pending'
+const authKey='sonhae:study221-auth'
+const bound='sonhae:study221-owner'
+const enabled='sonhae:study221-linked'
+const pending='sonhae:study221-pending'
+// 이전 미리보기에서 쓴 연결 상태는 새 계정의 인증이나 전송에 이용하지 않는다.
+// 기기 안의 학습 기록과 다른 앱의 저장소는 건드리지 않는다.
+export function clearPreviousLink(){
+  for(const name of ['auth','auth-code-verifier','auth-user','pending','linked','owner','synced'])
+    localStorage.removeItem('sonhae:note-'+name)
+}
 const endpoint=serverURL+'/rest/v1/note_sync_v1'
-const lastUpdate='sonhae:note-synced'
+const lastUpdate='sonhae:study221-synced'
 let instance:InstanceType<typeof AuthClient>|undefined
 const client=()=>instance??=new AuthClient({
   url:serverURL+'/auth/v1',headers:{apikey:publishable},storageKey:authKey,
@@ -50,17 +56,12 @@ async function enable(session:Session|null,email:string){
   clearPending()
   return user.email!
 }
-export async function viaPassword(email:string,password:string){
-  const {data,error}=await client().signInWithPassword({email:normal(email),password})
-  if(error)throw error
-  return enable(data.session,email)
-}
 export async function viaCode(input:string){
   const email=pendingEmail(),token=input.trim()
   if(!email)throw Error('expired')
   const parse=()=>{
     if(/^\d{4,12}$/.test(token))return {type:'email' as const,token,email}
-    // 기존 프로젝트의 메일 양식이 링크인 경우 인증 토큰만 같은 프로젝트로 보낸다.
+    // 메일 양식이 링크인 경우 인증 토큰만 같은 프로젝트로 보낸다.
     let link:URL
     try{link=new URL(token)}catch{throw Error('link')}
     if(link.origin!==serverURL||link.pathname!=='/auth/v1/verify'||
@@ -97,7 +98,7 @@ export async function disconnect(){
 type Base={revision:number;body:string}
 function baseline(id:string,value?:Base){
   return new Promise<Base|null>((resolve,reject)=>{
-    const open=indexedDB.open('sonhae-note-sync',1)
+    const open=indexedDB.open('sonhae-independent-sync-v1',1)
     open.onupgradeneeded=()=>open.result.createObjectStore('base')
     open.onerror=()=>reject(Error('storage'))
     open.onsuccess=()=>{
@@ -171,5 +172,5 @@ async function sync(decision?:Decision):Promise<Result>{
 }
 export function synchronize(decision?:Decision){
   const run=()=>sync(decision)
-  return navigator.locks?navigator.locks.request('sonhae:note-sync',run):run()
+  return navigator.locks?navigator.locks.request('sonhae:study221-sync',run):run()
 }

@@ -1,17 +1,16 @@
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {clearPending,disconnect,linked,openAccount,pendingEmail,requestMail,syncedAt,synchronize,viaCode,viaPassword,viaRedirect,type Result} from '../lib/cloud'
+import {clearPending,clearPreviousLink,disconnect,linked,openAccount,pendingEmail,requestMail,syncedAt,synchronize,viaCode,viaRedirect,type Result} from '../lib/cloud'
 import './deviceSync.css'
 
 function explain(error:unknown){
   const e=error as {code?:string;message?:string;status?:number}
-  if(e.status===429)return '인증 메일 요청이 많아요. 잠시 후 시도하거나 기존 계정으로 로그인하세요.'
-  if(e.status===500||e.code==='email_address_not_authorized')return '이 주소로 메일을 보낼 수 없어요. 기존 계정이 있으면 비밀번호로 로그인하세요.'
+  if(e.status===429)return '인증 메일 요청이 많아요. 잠시 후 다시 요청하세요.'
+  if(e.status===500||e.code==='email_address_not_authorized')return '이 주소로 메일을 보내지 못했어요. 현재 기본 발송 서비스는 프로젝트 팀에 등록된 이메일로만 보낼 수 있어요.'
   switch(e.code||e.message){
     case 'different':return '다른 계정의 학습 기록이 남은 브라우저예요. 다른 계정은 별도의 브라우저 프로필에서 연결해 주세요.'
     case 'editing':return '작성 중인 답안을 마치고 동기화하면 다른 기기에서 바꾼 기록을 함께 확인해요.'
     case 'account':return '이메일과 로그인 상태를 확인하세요. 연결을 해제한 후 같은 계정으로 다시 인증할 수 있어요.'
-    case 'invalid_credentials':return '이메일 또는 비밀번호를 확인해 주세요.'
     case 'email_not_confirmed':return '이메일 인증을 먼저 마쳐 주세요.'
     case 'link':return '인증번호 또는 인증 메일에 있는 로그인 링크를 복사해 넣어 주세요.'
     case 'expired':case 'otp_expired':return '인증번호나 링크가 만료됐어요. 다시 요청해 주세요.'
@@ -26,7 +25,6 @@ export function DeviceSync({open,onOpen}:{open:boolean;onOpen:(open:boolean)=>vo
   const dialog=useRef<HTMLDialogElement>(null)
   const [sent,setSent]=useState(()=>read(pendingEmail,''))
   const [email,setEmail]=useState(sent)
-  const [password,mode]=useState(false)
   const [secret,setSecret]=useState('')
   const [user,setUser]=useState('')
   const [connected,setConnected]=useState(()=>!!read(linked,null))
@@ -59,6 +57,7 @@ export function DeviceSync({open,onOpen}:{open:boolean;onOpen:(open:boolean)=>vo
     if(started.current)return
     started.current=true
     void run(async()=>{
+      clearPreviousLink()
       const mail=await viaRedirect()
       if(mail){onOpen(true);await signed(mail);return}
       const existing=await openAccount()
@@ -93,8 +92,8 @@ export function DeviceSync({open,onOpen}:{open:boolean;onOpen:(open:boolean)=>vo
   },[connected,conflict])
   useEffect(()=>{
     const change=(e:StorageEvent)=>{
-      if(e.key==='sonhae:note-linked' || e.key===null)location.reload()
-      if(e.key==='sonhae:note-synced')stamp(syncedAt())
+      if(e.key==='sonhae:study221-linked' || e.key===null)location.reload()
+      if(e.key==='sonhae:study221-synced')stamp(syncedAt())
     }
     window.addEventListener('storage',change)
     return ()=>window.removeEventListener('storage',change)
@@ -131,34 +130,28 @@ export function DeviceSync({open,onOpen}:{open:boolean;onOpen:(open:boolean)=>vo
         </>}
         <button type="button" disabled={busy} onClick={()=>{
           if(confirm('이 기기의 자동 연동을 끌까요? 기기와 서버의 학습 기록은 그대로 남아요.'))void run(async()=>{
-            try{await disconnect()}finally{setConnected(false);setUser('');setEmail('');setSent('');mode(false);setConflict(undefined);notify('')}
+            try{await disconnect()}finally{setConnected(false);setUser('');setEmail('');setSent('');setConflict(undefined);notify('')}
           })
         }}>연결 해제</button>
       </div>:<>
-        <p>휴대폰과 PC에서 같은 이메일로 연결하면 학습 시간, 진도, 기출 응답과 작성한 답안을 이어서 쓸 수 있어요.</p>
-        {!sent&&<div className="link-modes">
-          <button type="button" aria-pressed={!password} onClick={()=>{mode(false);setSecret('');notify('')}}>이메일로 연결</button>
-          <button type="button" aria-pressed={password} onClick={()=>{mode(true);setSecret('');notify('')}}>기존 계정 로그인</button>
-        </div>}
-        {password&&<p>박손사 학습 앱에 가입할 때 쓴 이메일과 비밀번호를 입력하세요. 두 앱의 학습 기록은 별개예요.</p>}
+        <p>휴대폰과 PC에서 같은 이메일을 인증하면 공부노트의 학습 시간, 진도와 답안을 이어서 쓸 수 있어요.</p>
         <form onSubmit={e=>{
           e.preventDefault()
           void run(async()=>{
             notify('')
-            if(password)await signed(await viaPassword(email,secret))
-            else if(sent)await signed(await viaCode(secret))
+            if(sent)await signed(await viaCode(secret))
             else{await requestMail(email);setSent(pendingEmail());setSecret('')}
           })
         }}>
           <label>이메일<input type="email" id="sync-email" autoComplete="username" value={email} readOnly={!!sent} onChange={e=>setEmail(e.target.value)} required/></label>
-          {sent&&<p>인증 메일을 확인하세요. 숫자가 없다면 메일 속 버튼을 길게 누르거나 우클릭해 <b>링크 주소를 복사</b>하고, 아래 칸에 붙여 넣으세요. 링크는 다른 사람과 공유하지 마세요.</p>}
-          {(sent||password)&&<label>{password?'비밀번호':'인증번호 또는 인증 링크'}<input id={password?'sync-password':'sync-code'} type="password" autoComplete={password?'current-password':'one-time-code'} maxLength={4096} required value={secret} onChange={e=>setSecret(e.target.value)}/></label>}
-          <button className="link-main" disabled={busy} type="submit">{password?'로그인하고 연결':sent?'인증하고 연결':'인증 메일 받기'}</button>
+          {sent&&<p>인증번호가 오면 아래에 입력하세요. 메일에 버튼만 있다면 열기 전에 길게 누르거나 우클릭해 <b>링크 주소를 복사</b>한 뒤 아래에 붙여 넣으세요. 링크는 다른 사람과 공유하지 마세요.</p>}
+          {sent&&<label>인증번호 또는 인증 링크<input id="sync-code" type="password" autoComplete="one-time-code" maxLength={4096} required value={secret} onChange={e=>setSecret(e.target.value)}/></label>}
+          <button className="link-main" disabled={busy} type="submit">{sent?'인증하고 연결':'인증 메일 받기'}</button>
           {sent&&<button disabled={busy} type="button" onClick={()=>{clearPending();setSent('');setSecret('');notify('')}}>이메일 변경 · 다시 요청</button>}
         </form>
       </>}
       <div role="status">{busy?'연결 중…':message}</div>
-      {!connected&&!password&&!sent&&<small>인증 메일은 발송 제한이 있을 수 있어요. 이미 박손사 앱에 가입했다면 기존 계정 로그인을 사용할 수 있어요.</small>}
+      {!connected&&!sent&&<small>공부노트 전용 계정이에요. 처음 인증하면 가입됩니다. 기본 메일 발송은 프로젝트 팀 이메일로 제한돼요.</small>}
       <small>연결하면 네 과정의 백업 대상 기록을 Supabase에 저장해요. 사진, API 키, AI 첨삭 내용은 보내지 않아요. 연결을 해제해도 이 브라우저에 기록이 남으니 개인 기기에서만 사용하세요.</small>
     </dialog>,document.body)}
   </>

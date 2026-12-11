@@ -100,6 +100,10 @@ async function device(browser,name,width){
   await ctx.addInitScript(({apiCanary,photoCanary,mobile,progress,draft,progressRows,draftText})=>{
     if(localStorage.getItem('qa-initialized'))return
     localStorage.setItem('qa-initialized','1')
+    localStorage.setItem('sonhae:note-linked','obsolete')
+    localStorage.setItem('sonhae:note-owner','obsolete')
+    localStorage.setItem('sonhae:note-pending','obsolete@example.invalid')
+    localStorage.setItem('sonhae:note-auth','obsolete')
     localStorage.setItem('sonhae:clock-paused','1')
     localStorage.setItem('sonhae-study:v1:ai-settings',JSON.stringify({provider:'gemini',keys:{gemini:apiCanary}}))
     localStorage.setItem('sonhae-study:v2:공통:store:passages',JSON.stringify([{text:photoCanary}]))
@@ -131,6 +135,9 @@ async function addMinutes(p,minutes){
 }
 async function login(p){
   await button(p,'기기 연동').click()
+  assert.equal(await p.locator('#sync-password').count(),0)
+  assert.equal(await p.locator('#sync-email').inputValue(),'')
+  assert(await p.evaluate(()=>['linked','owner','auth','pending'].every(x=>!localStorage.getItem('sonhae:note-'+x))))
   await p.locator('#sync-email').fill(email)
   await layout(p)
   await button(p,'인증 메일 받기').click()
