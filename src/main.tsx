@@ -9,7 +9,9 @@ import "./theme.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
+    mutations: {networkMode: "always"},
     queries: {
+      networkMode: "always",
       staleTime: 30_000,
       retry: 1,
     },
@@ -33,7 +35,7 @@ createRoot(rootEl).render(
 
 // 앱 설치(홈 화면 추가)에 필요한 서비스 워커를 등록한다.
 // 등록이 안 돼도 앱은 그대로 동작한다.
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if (["https:","http:"].includes(location.protocol) && "serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => undefined);
   });

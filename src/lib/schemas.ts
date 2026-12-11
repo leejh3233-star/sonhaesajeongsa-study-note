@@ -20,13 +20,13 @@ export const subjectSchema = z.enum([
   "의학이론",
   "책임·근재",
   "제3보험",
-  "자동차보험",
+  "자동차보험", "회계원리","해상보험","책임·화재·기술","대물·차량","구조·정비",
 ]);
 export const secondSubjectSchema = z.enum([
   "의학이론",
   "책임·근재",
   "제3보험",
-  "자동차보험",
+  "자동차보험", "회계원리","해상보험","책임·화재·기술","대물·차량","구조·정비",
 ]);
 
 export const termSchema = z.object({

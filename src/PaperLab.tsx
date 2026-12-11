@@ -1,0 +1,266 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TRACK, SUBJECTS } from "./course";
+import papers from "./papers.json";
+import { isBoolean, isFiniteNumber, isString, isStringArray, readStored, usePersistentState } from "./persist";
+
+type Paper = {
+  track: string; subject: string; id: string; year: number; round: number;
+  number: number; points: number; group: string; topic: string; skill: string; url: string;
+};
+const bank: Paper[] = papers;
+const scope = `papers:${TRACK}:`;
+const answerKey = (id: string) => scope + "answer:" + id;
+const recentEnd = Math.max(...bank.map(p => p.year));
+const recentStart = recentEnd - 4;
+const box = "rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm";
+const dim = "text-sm text-[var(--dim)]";
+const button = "min-h-11 rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-40";
+const primary = "bg-[var(--accent)] text-[var(--on-accent)]";
+const secondary = "bg-[var(--surface2)] text-[var(--text)]";
+const field = "min-h-11 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-base focus:border-[var(--accent)]";
+
+type Clock = { left: number; end: number };
+function isClock(value: unknown): value is Clock {
+  return !!value && typeof value === "object" &&
+    "left" in value && isFiniteNumber(value.left) && value.left >= 0 &&
+    "end" in value && isFiniteNumber(value.end) && value.end >= 0;
+}
+
+function Timer({ active, name, seconds }: { active: boolean; name: string; seconds: number }) {
+  const initial = { left: seconds, end: 0 };
+  const [clock, setClock] = usePersistentState(scope + "clock:" + name, initial, isClock);
+  const [now, setNow] = useState(Date.now);
+  // 종료 시각만 저장해 PDF를 읽거나 앱을 다시 여는 동안에도 시간을 반영한다.
+  useEffect(() => {
+    if (!active || !clock.end) return;
+    const tick = () => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= clock.end) setClock({ left: 0, end: 0 });
+    };
+    tick();
+    const handle = window.setInterval(tick, 500);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(handle);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [active, clock.end, setClock]);
+  const remaining = (time: number) => clock.end ? Math.max(0, Math.ceil((clock.end - time) / 1000)) : clock.left;
+  const left = remaining(now);
+  function toggle() {
+    const time = Date.now();
+    setNow(time);
+    const duration = remaining(time) || seconds;
+    setClock(clock.end && remaining(time) > 0
+      ? { left: remaining(time), end: 0 }
+      : { left: duration, end: time + duration * 1000 });
+  }
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <span role="timer" aria-label="남은 시간" className="mr-auto text-2xl font-black tabular-nums">
+          {String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}
+        </span>
+        <button type="button" className={button + " " + primary} onClick={toggle}>
+          {!left ? "다시 시작" : clock.end ? "일시정지" : left < seconds ? "계속" : "시작"}
+        </button>
+        <button type="button" className={button + " " + secondary} onClick={() => setClock(initial)}>초기화</button>
+      </div>
+      {!left && <p role="status" className={dim}>시간이 끝났어요. 답안은 계속 쓸 수 있어요.</p>}
+    </>
+  );
+}
+
+function Draft({ paper }: { paper: Paper }) {
+  const key = answerKey(paper.id);
+  const [text, setText] = usePersistentState(key, "", isString);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(readStored(key, "", isString) !== text);
+  }, [key, text]);
+  return (
+    <div className="mt-4">
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <label className="font-black" htmlFor="paper-answer">내 답안</label>
+        <span className="text-xs text-[var(--dim)]">{text.length.toLocaleString()}자</span>
+      </div>
+      <textarea id="paper-answer" rows={9} className={field + " block w-full leading-7"}
+        value={text} onChange={e => setText(e.target.value)}
+        placeholder={"문제에서 묻는 내용을 먼저 적어 보세요.\n\n1. 핵심 쟁점\n2. 근거와 풀이 과정\n3. 결론"} />
+      {failed
+        ? <p role="alert" className="mt-2 text-sm font-bold text-[var(--coral)]">저장하지 못했어요. 이동하기 전에 답안을 복사해 주세요.</p>
+        : <p className="mt-2 text-xs text-[var(--dim)]">이 기기의 브라우저에 문항별로 자동 저장돼요.</p>}
+    </div>
+  );
+}
+
+export function PaperLab({ active }: { active: boolean }) {
+  const top = useRef<HTMLElement>(null);
+  const [subject, setSubject] = usePersistentState<string>(scope + "subject", SUBJECTS[0],
+    (v): v is string => typeof v === "string" && (SUBJECTS as readonly string[]).includes(v));
+  const [period, setPeriod] = usePersistentState(scope + "year", "recent", isString);
+  const [query, setQuery] = usePersistentState(scope + "search", "", isString);
+  const [group, setGroup] = usePersistentState(scope + "group", "", isString);
+  const [marked, setMarked] = usePersistentState<string[]>(scope + "review", [], isStringArray);
+  const [reviewOnly, setReviewOnly] = usePersistentState(scope + "review-only", false, isBoolean);
+  const [current, setCurrent] = usePersistentState(scope + "current", "", isString);
+  const [fullTime, setFullTime] = usePersistentState(scope + "full-time", false, isBoolean);
+  const [page, setPage] = usePersistentState(scope + "page", 0, isFiniteNumber);
+  const [more, setMore] = useState(false);
+  const rows = useMemo(() => bank.filter(p => p.track === TRACK && p.subject === subject)
+    .sort((a,b) => b.year - a.year || a.number - b.number), [subject]);
+  const years = [...new Set(rows.map(p => p.year))];
+  const recent = rows.filter(p => p.year >= recentStart);
+  const counts = new Map<string, { points: number; n: number; years: Set<number> }>();
+  for (const p of recent) {
+    const tally = counts.get(p.group) ?? { points: 0, n: 0, years: new Set<number>() };
+    tally.points += p.points;
+    tally.n++;
+    tally.years.add(p.year);
+    counts.set(p.group, tally);
+  }
+  const ranking = [...counts].sort((a,b) => b[1].n - a[1].n || b[1].points - a[1].points);
+  const needle = query.toLowerCase().replace(/\s+/g, "");
+  const filtered = rows.filter(p =>
+    (period === "all" || (period === "recent" ? p.year >= recentStart : p.year === Number(period))) &&
+    (!group || p.group === group) && (!reviewOnly || marked.includes(p.id)) &&
+    (p.group + p.topic + p.skill + p.round + "회").toLowerCase().replace(/\s+/g, "").includes(needle));
+  const paper = rows.find(p => p.id === current);
+  const size = 10;
+  const pages = Math.max(1, Math.ceil(filtered.length / size));
+  const index = Math.min(Math.max(0, Math.floor(page)), pages - 1);
+  const pageRows = filtered.slice(index * size, (index + 1) * size);
+  function jump(id = "") {
+    setCurrent(id);
+    requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
+  }
+  function clear(nextPeriod = "recent") {
+    setQuery(""); setGroup(""); setPeriod(nextPeriod); setPage(0); setReviewOnly(false);
+  }
+
+  if (paper) {
+    const sheet = rows.filter(p => p.year === paper.year);
+    const checked = marked.includes(paper.id);
+    const timerName = fullTime ? `sheet:${subject}:${paper.year}` : `question:${paper.id}`;
+    return (
+      <section ref={top} aria-label="2차 기출 답안 쓰기" className={box + " mt-4 scroll-mt-24 [overflow-wrap:anywhere]"}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" className={button + " " + secondary} onClick={() => jump()}>← 기출 목록</button>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 px-1 text-sm font-bold">
+            <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={checked}
+              onChange={() => setMarked(prev => checked ? prev.filter(id => id !== current) : [...prev, current])} />
+            다시 풀기
+          </label>
+        </div>
+        <p className="mt-4 text-sm font-bold text-[var(--accent)]">{subject} · {paper.year}년 제{paper.round}회 · {paper.number}번 · {paper.points}점</p>
+        <h3 className="mt-1 text-xl font-black">{paper.topic}</h3>
+        <p className={dim + " mt-1"}>출제 주제 요약 · {paper.skill}</p>
+        <a href={paper.url} target="_blank" rel="noopener noreferrer" className={button + " " + primary + " mt-3 flex items-center justify-center"}>
+          시험지 PDF 열기 ↗
+        </a>
+        <p className="mt-1.5 text-xs leading-5 text-[var(--dim)]">공개 시험지 사본에서 {paper.number}번의 조건과 자료를 확인하세요.</p>
+        <div role="group" aria-label="같은 회차의 문항" className="mt-4 flex flex-wrap gap-1.5">
+          {sheet.map(p => (
+            <button type="button" key={p.id} aria-pressed={p.id === current}
+              className={button + " " + (p.id === current ? primary : secondary)} onClick={() => jump(p.id)}>
+              {p.number}번{marked.includes(p.id) ? " ★" : ""}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 space-y-2 rounded-xl border border-[var(--border)] p-3">
+          <div role="group" aria-label="시간 배분" className="grid grid-cols-2 gap-2">
+            {["문항별", "과목 90분"].map((label, i) => (
+              <button type="button" key={label} className={button + " " + (fullTime === !!i ? primary : secondary)}
+                aria-pressed={fullTime === !!i} onClick={() => setFullTime(!!i)}>{label}</button>
+            ))}
+          </div>
+          <Timer key={timerName} active={active} name={timerName} seconds={fullTime ? 5400 : Math.round(paper.points * 54)} />
+          <p className="text-xs leading-5 text-[var(--dim)]">
+            {fullTime ? "이 회차의 같은 과목 문항들이 시간을 함께 써요." : "배점 1점당 54초로 연습해요."} 이동 중에도 시간은 흘러요.
+          </p>
+        </div>
+        <Draft key={paper.id} paper={paper} />
+      </section>
+    );
+  }
+
+  return (
+    <section ref={top} aria-label="2차 기출 연습" className="mt-4 scroll-mt-24 space-y-3 [overflow-wrap:anywhere]">
+      <div className={box}>
+        <h2 className="text-xl font-black">{TRACK} 2차 기출 연습</h2>
+        <div role="group" aria-label="기출 과목" className="mt-3 flex flex-wrap gap-2">
+          {SUBJECTS.map(s => (
+            <button type="button" key={s} aria-pressed={s === subject} className={button + " " + (s === subject ? primary : secondary)}
+              onClick={() => { if (s !== subject) { setSubject(s); clear(); setMore(false); } }}>{s}</button>
+          ))}
+        </div>
+        <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-black">최근 5년 빈출 영역</h3>
+          <span className="text-xs text-[var(--dim)]">{recentStart}–{recentEnd} · {recent.length}문항</span>
+        </div>
+        <div className="mt-2 grid gap-1.5">
+          {ranking.slice(0, more ? ranking.length : 3).map(([name, value]) => (
+            <button type="button" key={name} aria-pressed={group === name}
+              className={button + " flex flex-wrap items-center justify-between gap-x-2 text-left " + (group === name ? primary : secondary)}
+              onClick={() => { clear(); setGroup(group === name ? "" : name); }}>
+              <span>{name}</span>
+              <span className="ml-auto whitespace-nowrap text-xs tabular-nums">{value.n}문항 · {value.points}점 · {value.years.size}개년</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-xs leading-5 text-[var(--dim)]">한 문항은 대표 주제 한 곳에만 집계해요.</p>
+          {ranking.length > 3 && <button type="button" aria-expanded={more}
+            className="shrink-0 text-sm font-bold text-[var(--accent)]" onClick={() => setMore(!more)}>{more ? "접기" : "더 보기"}</button>}
+        </div>
+      </div>
+      <div className={box}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-black" aria-live="polite">기출 목록 · {filtered.length}문항</h3>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold">
+            <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={reviewOnly}
+              onChange={e => { setReviewOnly(e.target.checked); setPage(0); }} />
+            다시 풀 문제만
+          </label>
+        </div>
+        <div className="mt-1 flex gap-2">
+          <select aria-label="시험 연도" className={field} value={period} onChange={e => { setPeriod(e.target.value); setPage(0); }}>
+            <option value="recent">최근 5년</option><option value="all">전체 연도</option>
+            {years.map(y => <option key={y} value={y}>{y}년</option>)}
+          </select>
+          <input aria-label="주제 검색" className={field + " w-0 flex-1"} type="search" value={query} placeholder="주제 검색"
+            onChange={e => { setQuery(e.target.value); setPage(0); }} />
+        </div>
+        {group && <button type="button" className={button + " mt-2 " + secondary} aria-label={group + " 필터 해제"}
+          onClick={() => { setGroup(""); setPage(0); }}>{group} ×</button>}
+        <div className="mt-2 divide-y divide-[var(--border)]">
+          {pageRows.map(p => (
+            <button type="button" key={p.id} className="flex w-full items-center gap-2 py-3 text-left" onClick={() => jump(p.id)}>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold text-[var(--dim)]">
+                  {p.year}년 · 제{p.round}회 {p.number}번 · {p.points}점
+                  {marked.includes(p.id) && <span className="text-[var(--accent)]"> · ★ 복습</span>}
+                  {readStored(answerKey(p.id), "", isString).trim() && " · 답안 있음"}
+                </span>
+                <span className="mt-1 block font-bold">{p.topic}</span>
+              </span>
+              <span aria-hidden="true" className="text-xl text-[var(--dim)]">›</span>
+            </button>
+          ))}
+        </div>
+        {!filtered.length && <div className="py-6 text-center">
+          <p className={dim}>조건에 맞는 문항이 없어요.</p>
+          <button type="button" className={button + " mt-3 " + secondary} onClick={() => clear("all")}>전체 문항 보기</button>
+        </div>}
+        {pages > 1 && <div className="mt-3 flex items-center justify-between gap-2">
+          <button type="button" className={button + " " + secondary} disabled={index === 0}
+            onClick={() => { setPage(index - 1); jump(); }}>이전</button>
+          <span className={dim}>{index + 1} / {pages}</span>
+          <button type="button" className={button + " " + secondary} disabled={index + 1 >= pages}
+            onClick={() => { setPage(index + 1); jump(); }}>다음</button>
+        </div>}
+      </div>
+    </section>
+  );
+}

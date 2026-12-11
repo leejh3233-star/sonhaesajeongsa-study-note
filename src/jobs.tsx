@@ -12,6 +12,7 @@ import {
 // 두 개씩 동시에 분석한다. 끝나면 화면 아래 알림으로 알려 준다.
 
 export type StudyTab =
+  | "write" | "outline" | "today" | "more" | "duel"
   | "game"
   | "second"
   | "exam"

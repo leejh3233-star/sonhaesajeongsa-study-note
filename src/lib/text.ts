@@ -1,6 +1,6 @@
 // 원문 나누기·쉬운 말 조립 — 원본 server/src/actions.ts의 순수 함수들을
 // 그대로 가져왔다. 서버가 하던 일을 이제 브라우저에서 한다.
-import { TERMS } from "../data/terms";
+import { TERMS } from "./catalog";
 import {
   breakdownGenSchema,
   decodeGenSchema,

@@ -30,20 +30,31 @@ function extractJson(text: string): unknown {
   }
 }
 
-function providerErrorMessage(status: number, bodyText: string): string {
-  let detail = "";
-  try {
-    const parsed = JSON.parse(bodyText) as {
-      error?: { message?: string } | string;
-    };
-    detail =
-      typeof parsed.error === "string"
-        ? parsed.error
-        : parsed.error?.message ?? "";
-  } catch {
-    detail = bodyText.slice(0, 200);
+// 제공사의 오류 본문과 예외에는 키나 요청 내용이 포함될 수 있다.
+class ProviderFailure extends Error {
+  constructor(readonly status: number) {
+    super("AI 요청을 처리하지 못했어요.");
   }
-  return detail || `provider 오류 (HTTP ${status})`;
+}
+
+async function readProviderResult(res: Response): Promise<unknown> {
+  if (!res.ok) throw new ProviderFailure(res.status);
+  return res.json();
+}
+
+function reportFailure(res: any, error: unknown) {
+  const status = error instanceof ProviderFailure ? error.status : 502;
+  const messages: Record<number, string> = {
+    400: "요청 내용이나 AI 설정을 확인해 주세요.",
+    401: "API 키를 확인해 주세요.",
+    402: "AI 계정의 사용 한도를 확인해 주세요.",
+    403: "API 키의 권한을 확인해 주세요.",
+    404: "선택한 모델을 이용할 수 없어요.",
+    413: "글이나 사진의 크기를 줄여 주세요.",
+    429: "사용 한도를 확인하거나 잠시 뒤 다시 시도해 주세요.",
+  };
+  res.status(status >= 400 && status < 600 ? status : 502)
+    .json({ error: messages[status] ?? "AI 응답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요." });
 }
 
 async function callOpenAI(
@@ -66,6 +77,8 @@ async function callOpenAI(
   }
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
+    redirect: "error",
+    cache: "no-store",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${key}`,
@@ -84,15 +97,7 @@ async function callOpenAI(
       max_completion_tokens: 4000,
     }),
   });
-  const bodyText = await res.text();
-  if (!res.ok) {
-    const err = new Error(providerErrorMessage(res.status, bodyText)) as Error & {
-      status?: number;
-    };
-    err.status = res.status;
-    throw err;
-  }
-  const parsed = JSON.parse(bodyText) as {
+  const parsed = await readProviderResult(res) as {
     choices?: { message?: { content?: string } }[];
   };
   const content = parsed.choices?.[0]?.message?.content ?? "";
@@ -121,6 +126,8 @@ async function callAnthropic(
   }
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
+    redirect: "error",
+    cache: "no-store",
     headers: {
       "content-type": "application/json",
       "x-api-key": key,
@@ -141,15 +148,7 @@ async function callAnthropic(
       tool_choice: { type: "tool", name: "result" },
     }),
   });
-  const bodyText = await res.text();
-  if (!res.ok) {
-    const err = new Error(providerErrorMessage(res.status, bodyText)) as Error & {
-      status?: number;
-    };
-    err.status = res.status;
-    throw err;
-  }
-  const parsed = JSON.parse(bodyText) as {
+  const parsed = await readProviderResult(res) as {
     content?: { type?: string; input?: unknown }[];
   };
   const toolUse = parsed.content?.find((c) => c.type === "tool_use");
@@ -176,10 +175,12 @@ async function callGemini(
   }
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
-  )}:generateContent?key=${encodeURIComponent(key)}`;
+  )}:generateContent`;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    redirect: "error",
+    cache: "no-store",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
       contents: [{ parts }],
@@ -190,15 +191,7 @@ async function callGemini(
       },
     }),
   });
-  const bodyText = await res.text();
-  if (!res.ok) {
-    const err = new Error(providerErrorMessage(res.status, bodyText)) as Error & {
-      status?: number;
-    };
-    err.status = res.status;
-    throw err;
-  }
-  const parsed = JSON.parse(bodyText) as {
+  const parsed = await readProviderResult(res) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };
   const text = parsed.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
@@ -214,6 +207,7 @@ async function readBody(req: any): Promise<AiRequestBody> {
 }
 
 export default async function handler(req: any, res: any) {
+  res.setHeader?.("Cache-Control", "no-store");
   if (req.method !== "POST") {
     res.status(405).json({ error: "POST만 쓸 수 있어요." });
     return;
@@ -225,7 +219,7 @@ export default async function handler(req: any, res: any) {
     res.status(400).json({ error: "provider를 알 수 없어요." });
     return;
   }
-  if (!key || !model) {
+  if (typeof key !== "string" || !key.trim() || typeof model !== "string" || !model.trim()) {
     res.status(400).json({ error: "API 키 또는 모델이 없어요." });
     return;
   }
@@ -236,8 +230,8 @@ export default async function handler(req: any, res: any) {
     res.status(400).json({ error: "요청을 읽지 못했어요." });
     return;
   }
-  const { task, system, prompt, image } = body;
-  if (!task || !TASK_SCHEMAS[task] || typeof system !== "string" || typeof prompt !== "string") {
+  const { task, system, prompt, image } = body ?? {};
+  if (typeof task !== "string" || !Object.hasOwn(TASK_SCHEMAS, task) || typeof system !== "string" || typeof prompt !== "string") {
     res.status(400).json({ error: "작업 종류·지시문·질문이 빠졌어요." });
     return;
   }
@@ -257,12 +251,16 @@ export default async function handler(req: any, res: any) {
         : provider === "anthropic"
           ? await callAnthropic(key, model, task, system, prompt, img)
           : await callGemini(key, model, task, system, prompt, img);
+    // 예외적으로 키가 정상 응답 내용에 되돌아와도 브라우저로 보내지 않는다.
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      throw new ProviderFailure(502);
+    }
+    const encoded = JSON.stringify(result);
+    if (encoded.includes(JSON.stringify(key).slice(1, -1)) || encoded.includes(encodeURIComponent(key))) {
+      throw new ProviderFailure(502);
+    }
     res.status(200).json({ result });
-  } catch (e) {
-    const err = e as Error & { status?: number };
-    // 키는 절대 응답·로그에 넣지 않는다
-    res
-      .status(err.status && err.status >= 400 && err.status < 600 ? err.status : 502)
-      .json({ error: err.message || "AI 호출에 실패했어요." });
+  } catch (error) {
+    reportFailure(res, error);
   }
 }

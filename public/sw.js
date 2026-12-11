@@ -1,74 +1,25 @@
-// 손해사정사 공부노트 서비스 워커 — 앱 설치(홈 화면 추가)에 필요하고,
-// 오프라인에서도 열어 본 화면을 보여준다. 새 배포가 바로 보이게
-// 페이지 이동은 네트워크 우선, 해시가 붙은 정적 파일은 캐시 우선이다.
-const CACHE = "sonhae-note-v1";
-const CORE = ["/", "/index.html", "/manifest.webmanifest"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(CORE))
-      .catch(() => undefined),
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
-
-  if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches
-            .open(CACHE)
-            .then((cache) => cache.put(req, copy))
-            .catch(() => undefined);
-          return res;
-        })
-        .catch(() =>
-          caches
-            .match(req)
-            .then((cached) => cached || caches.match("/index.html")),
-        ),
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches
-              .open(CACHE)
-              .then((cache) => cache.put(req, copy))
-              .catch(() => undefined);
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
-  );
-});
+// 빌드 시 캐시 이름과 파일 목록을 완성한다. AI 요청과 외부 링크는 저장하지 않는다.
+const CACHE="sonhae-note-v2-__BUILD__"
+const CORE=["/","/index.html","/manifest.webmanifest","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-512-maskable.png","/icons/apple-touch-icon.png"/*__ASSETS__*/]
+self.addEventListener("install",e=>e.waitUntil((async()=>{
+ const cache=await caches.open(CACHE)
+ await cache.addAll(CORE.map(p=>new Request(p,{cache:"reload"})))
+ await self.skipWaiting()
+})()))
+self.addEventListener("activate",e=>e.waitUntil((async()=>{
+ const keys=await caches.keys()
+ await Promise.all(keys.filter(k=>k.startsWith("sonhae-note-")&&k!==CACHE).map(k=>caches.delete(k)))
+ await self.clients.claim()
+})()))
+self.addEventListener("fetch",e=>{
+ const req=e.request,url=new URL(req.url)
+ if(req.method!=="GET"||url.origin!==self.location.origin||!CORE.includes(url.pathname))return
+ e.respondWith((async()=>{
+ const cache=await caches.open(CACHE)
+ if(req.mode==="navigate"){
+  try{const res=await fetch(req);if(res.ok)return res}catch{}
+  return await cache.match("/index.html")||Response.error()
+ }
+ return await cache.match(url.pathname)||fetch(req)
+ })())
+})

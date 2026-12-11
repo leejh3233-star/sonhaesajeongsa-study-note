@@ -1,3 +1,9 @@
+import {LocalPhoto} from "./components/LocalPhoto"
+import {readPassage as lookup} from "./lib/plain"
+import {PlainMeaning} from "./components/PlainMeaning"
+import {isFileMode} from "./lib/ai"
+import {SUBJECTS,TRACK} from "./course"
+import {TERMS as localTerms} from "./lib/catalog"
 import {
   useCallback,
   useEffect,
@@ -24,14 +30,14 @@ import {
 type Passage = ApiResponse<typeof api, "listPassages">["passages"][number];
 type Annotation = Passage["result"]["annotations"][number];
 
-const SUBJECTS = ["보험업법", "보험계약법", "손해사정이론", "의학이론", "책임·근재", "제3보험", "자동차보험"];
+
 
 // 실제 기출이 아니라, 풀기 기능을 연습하려고 만든 조문·문제 스타일 문장
 const PRACTICE: { label: string; subject: string; text: string }[] = [
   {
     label: "연습 1 · 고지의무 조문 스타일",
     subject: "보험계약법",
-    text: "보험계약자 또는 피보험자가 고의 또는 중대한 과실로 인하여 중요한 사항을 고지하지 아니하거나 부실의 고지를 한 때에는 보험자는 그 사실을 안 날부터 1개월 내에 한하여 계약을 해지할 수 있다. 다만, 보험자가 계약 당시에 그 사실을 알았거나 중대한 과실로 인하여 알지 못한 때에는 그러하지 아니하다.",
+    text: "보험계약자 또는 피보험자가 고의 또는 중대한 과실로 인하여 중요한 사항을 고지하지 아니하거나 부실의 고지를 한 때에는 보험자는 그 사실을 안 날부터 1개월 이내이고 계약을 체결한 날부터 3년 이내인 경우에 계약을 해지할 수 있다. 다만, 보험자가 계약 당시에 그 사실을 알았거나 중대한 과실로 인하여 알지 못한 때에는 그러하지 아니하다.",
   },
   {
     label: "연습 2 · 일부보험 계산 문제 스타일",
@@ -55,7 +61,7 @@ const SPEECH: [string, string][] = [
   ["추정한다", "일단 그렇다고 보되, 반대 증거로 뒤집기 가능"],
   ["준용한다", "다른 조문 규칙을 빌려다 써요"],
   ["대항하지 못한다", "상대에게 그 주장을 못 해요"],
-  ["소급하여 효력을 잃는다", "처음부터 없던 일이 돼요"],
+  ["소급하여 효력을 잃는다", "정해진 과거 시점부터 효력이 없어져요"],
   ["각호의 어느 하나", "목록 중 하나라도 해당하면"],
   ["전단 / 후단", "문장의 앞부분 / 뒷부분"],
   ["이 경우에", "방금 말한 그 상황에서는"],
@@ -87,6 +93,7 @@ function highlight(text: string, words: string[]): ReactNode {
   );
 }
 
+
 export function Decode({
   termNames,
   onNotice,
@@ -100,7 +107,7 @@ export function Decode({
   const [subject, setSubject] = usePersistentState<string>(
     "decode:subject",
     "",
-    isOneOf<string>("", "보험업법", "보험계약법", "손해사정이론", "의학이론", "책임·근재", "제3보험", "자동차보험"),
+    isOneOf<string>("",...SUBJECTS),
   );
   const [error, setError] = useState("");
   const [selected, setSelectedState] = useState<Passage | null>(null);
@@ -295,18 +302,102 @@ export function Decode({
   };
 
   const passages = history.data?.passages ?? [];
+  const wordsInText=[...lookup(text.slice(0,30000)).keys()]
 
   return (
     <section aria-label="문장 풀기" className="mt-6">
-      <h2 className="text-xl font-black">막히는 문장, 필기하듯이 풀어 드려요</h2>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        수험서 문단이나 기출문제 지문을 그대로 붙여넣으세요. 원문 한 조각 바로
-        아래에 쉬운 말이 번갈아 나오고, 어려운 단어마다 쉬운 뜻을 달아 드려요.
-        보기까지 같이 붙여넣으면 보기 원문과 쉬운 말, 왜 정답인지까지 풀어
-        드려요. 분석은 백그라운드에서 돌아가니, 기다리는 동안 다른 탭에서
-        공부해도 돼요.
+      <h2 className="text-xl font-black">지문 속 용어 찾기</h2>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">문장을 붙여 넣으면 전 과정의 용어를 찾아 쉬운 말과 시험 표현을 함께 보여 줘요. 이 검색은 인터넷 없이도 돼요.</p>
+
+      <LocalPhoto onText={s=>{setText(s);setError("")}}/>
+      <form
+        onSubmit={submit}
+        className="mt-4 grid gap-3 rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm"
+      >
+        <div className="flex flex-wrap gap-2" role="group" aria-label="과목 고르기">
+          {SUBJECTS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={subject === s}
+              onClick={() => setSubject(subject === s ? "" : s)}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-bold ${
+                subject === s
+                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                  : "bg-[var(--surface2)] text-[var(--dim)]"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <label className="block">
+          <span className="sr-only">풀어 볼 문장</span>
+          <textarea
+            {...FIELDS.decodePassage.text}
+            aria-label="풀어 볼 문장"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="용어나 지문을 붙여 넣으세요."
+            rows={4}
+            className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface2)] px-4 py-3 leading-relaxed outline-none focus:border-[var(--accent)]"
+          />
+        </label>
+        <div className="flex items-center justify-between text-xs font-bold text-[var(--dim)]">
+          <span>{text.trim().length.toLocaleString()}자</span>
+          {text && (
+            <button
+              type="button"
+              onClick={() => setText("")}
+              className="rounded-full bg-[var(--surface2)] px-3 py-1 font-bold"
+            >
+              지우기
+            </button>
+          )}
+        </div>
+        {text.trim()&&<div className="grid grid-cols-1 gap-2" aria-label="찾은 용어">
+          {wordsInText.length===0?<p className="text-sm text-[var(--dim)]">이 과정의 용어집에서 찾지 못했어요.</p>:wordsInText.map(t=><article key={t.key} className="rounded-xl bg-[var(--surface2)] p-3">
+           <h3 className="font-black text-[var(--accent)]">{t.term}</h3><span className="text-sm">{t.subject}</span>
+           <PlainMeaning term={t}/>
+          </article>)}
+        </div>}
+        {error && (
+          <p role="alert" className="font-bold text-[var(--coral)]">
+            {error}
+          </p>
+        )}
+        {!isFileMode()&&<button
+          type="submit"
+          disabled={decodePending}
+          className="rounded-2xl bg-[var(--accent)] py-3.5 text-lg font-black text-[var(--on-accent)] disabled:opacity-50"
+        >
+          {decodePending
+            ? "필기하는 중이에요 · 다른 탭으로 가도 계속돼요"
+            : "AI로 지문 전체 풀기"}
+        </button>}
+      </form>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(TRACK==="공통"?PRACTICE:SUBJECTS.map(s=>{const term=localTerms.find(t=>t.subject===s)!;return {subject:s,label:term.term,text:term.term+" — "+term.example}})).map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => {
+              setText(p.text);
+              setSubject(p.subject);
+              setError("");
+            }}
+            className="rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-sm font-bold text-[var(--accent)] shadow-sm"
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-[var(--dim)]">
+        연습 문장은 실제 기출이 아니라, 풀기 기능을 써 보려고 만든 문장이에요.
       </p>
 
+      {isFileMode()?<p className="mt-3 text-sm text-[var(--dim)]">사진 풀기와 지문 전체 분석은 온라인 앱에서 이용할 수 있어요.</p>:<>
       <div className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm">
         <p className="font-black">책 페이지, 사진 찍어서 풀기</p>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
@@ -364,87 +455,7 @@ export function Decode({
         )}
       </div>
 
-      <form
-        onSubmit={submit}
-        className="mt-4 grid gap-3 rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm"
-      >
-        <div className="flex flex-wrap gap-2" role="group" aria-label="과목 고르기">
-          {SUBJECTS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={subject === s}
-              onClick={() => setSubject(subject === s ? "" : s)}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-bold ${
-                subject === s
-                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                  : "bg-[var(--surface2)] text-[var(--dim)]"
-              }`}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-        <label className="block">
-          <span className="sr-only">풀어 볼 문장</span>
-          <textarea
-            {...FIELDS.decodePassage.text}
-            aria-label="풀어 볼 문장"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="예) 보험계약자 또는 피보험자가 고의 또는 중대한 과실로 인하여… (수험서 문장이나 문제 지문 전체를 붙여넣으세요)"
-            rows={6}
-            className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface2)] px-4 py-3 leading-relaxed outline-none focus:border-[var(--accent)]"
-          />
-        </label>
-        <div className="flex items-center justify-between text-xs font-bold text-[var(--dim)]">
-          <span>{text.trim().length.toLocaleString()}자</span>
-          {text && (
-            <button
-              type="button"
-              onClick={() => setText("")}
-              className="rounded-full bg-[var(--surface2)] px-3 py-1 font-bold"
-            >
-              지우기
-            </button>
-          )}
-        </div>
-        {error && (
-          <p role="alert" className="font-bold text-[var(--coral)]">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={decodePending}
-          className="rounded-2xl bg-[var(--accent)] py-3.5 text-lg font-black text-[var(--on-accent)] disabled:opacity-50"
-        >
-          {decodePending
-            ? "필기하는 중이에요 · 다른 탭으로 가도 계속돼요"
-            : "쉬운 말로 풀어 보기"}
-        </button>
-      </form>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        {PRACTICE.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            onClick={() => {
-              setText(p.text);
-              setSubject(p.subject);
-              setError("");
-            }}
-            className="rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-sm font-bold text-[var(--accent)] shadow-sm"
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-[var(--dim)]">
-        연습 문장은 실제 기출이 아니라, 풀기 기능을 써 보려고 만든 문장이에요.
-      </p>
-
+      </>}
       {selected && (
         <PassageResult
           passage={selected}

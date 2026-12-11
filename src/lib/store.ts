@@ -1,9 +1,11 @@
+import {eligible,SUBJECTS} from "../course"
+import {schedule,resetBook} from "./review"
 // 공부 기록 저장소 — 원본은 서버 SQLite(app.db)에 있던 것을 브라우저
 // localStorage로 옮겼다. Vercel에서는 서버 파일이 유지되지 않기 때문이다.
 // 콘텐츠(용어 248+160개, 기출 240문제)는 번들에 들어 있는 데이터 파일이라
 // 저장소가 아니라 코드에서 읽는다. 기록은 이 기기 브라우저에만 남는다.
-import { GROUP_DEFS, TERMS } from "../data/terms";
-import { EXAM_QUESTIONS } from "../data/exams";
+import { GROUP_DEFS, TERMS } from "./catalog";
+import { EXAM_QUESTIONS, isConceptPractice } from "./questions";
 import { readStored, writeStored } from "../persist";
 import { examStatic } from "./examStatic";
 import {
@@ -74,7 +76,7 @@ const K = {
   studyDays: "store:study-days",
   passages: "store:passages",
   examAttempts: "store:exam-attempts",
-  examBreakdowns: "store:exam-breakdowns",
+  examBreakdowns: "store:exam-breakdowns:20261212",
   secondAttempts: "store:second-attempts",
   seq: "store:seq",
 } as const;
@@ -138,18 +140,7 @@ export function loadDashboard(): DashboardResponse {
     const cat = ["contract", "people", "money", "accident", "ending", "system"].includes(r.category)
       ? (r.category as (typeof base)[number]["category"])
       : ("contract" as const);
-    const subj = [
-      "보험업법",
-      "보험계약법",
-      "손해사정이론",
-      "공통",
-      "의학이론",
-      "책임·근재",
-      "제3보험",
-      "자동차보험",
-    ].includes(r.subject)
-      ? (r.subject as (typeof base)[number]["subject"])
-      : ("공통" as const);
+    const subj = eligible(r.subject)?r.subject:SUBJECTS[0]!;
     return {
       key,
       term: r.term,
@@ -174,7 +165,7 @@ export function loadDashboard(): DashboardResponse {
     return { day, reviewed: dayMap.get(day) ?? 0 };
   });
 
-  const groupOrder = GROUP_DEFS.map((g) => ({
+  const groupOrder: {subject:string;group:string}[] = GROUP_DEFS.map((g) => ({
     subject: g.subject as string,
     group: g.group,
   }));
@@ -227,10 +218,12 @@ export function setStatus(termKey: string, status: Status): void {
   if (row) row.status = status;
   else rows.push({ termKey, status, correct: 0, wrong: 0 });
   save(K.progress, rows);
+  schedule(termKey,status);
   if (status !== "unstudied") bumpStudyDay();
 }
 
 export function recordQuiz(termKey: string, correct: boolean): void {
+  schedule(termKey,correct?"know":"unknown");
   const rows = load<ProgressRow[]>(K.progress, []);
   const row = rows.find((r) => r.termKey === termKey);
   if (row) {
@@ -356,7 +349,7 @@ export function getExamData() {
     return {
       ...q,
       picked: attempt?.picked ?? null,
-      correct: attempt ? attempt.correct === 1 : null,
+      correct: attempt && !isConceptPractice(q.id) ? q.answers.includes(attempt.picked) : null,
       attempts: attempt?.attempts ?? 0,
       hasBreakdown: breakdownIds.has(q.id),
       termKeys: termKeysById.get(q.id) ?? [],
@@ -371,6 +364,7 @@ export function recordExamAnswer(
 ): boolean {
   const question = EXAM_QUESTIONS.find((q) => q.id === questionId);
   if (!question) throw new Error("문제를 찾지 못했어요.");
+  if(isConceptPractice(questionId))throw Error("개념 연습 문제예요.");
   const correct = question.answers.includes(picked);
   const rows = load<ExamAttemptRow[]>(K.examAttempts, []);
   const row = rows.find((r) => r.questionId === questionId);
@@ -507,6 +501,7 @@ export function deleteSecondAttempt(id: number): void {
 
 // ── 초기화 ────────────────────────────────────────────────────────
 export function resetProgress(): void {
+  resetBook();
   save(K.progress, []);
   save(K.studyDays, []);
 }

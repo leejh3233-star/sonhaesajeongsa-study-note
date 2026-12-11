@@ -1,3 +1,4 @@
+import {SUBJECTS,eligible} from './course'
 // 로컬 API — 원본의 server/src/actions.ts 액션 19개와 같은 이름·같은
 // 인자·같은 반환 모양으로, 브라우저 안에서 직접 동작한다.
 // - 공부 기록: localStorage (src/lib/store.ts)
@@ -41,18 +42,6 @@ const CATEGORIES = [
   "ending",
   "system",
 ] as const;
-const SUBJECTS = [
-  "보험업법",
-  "보험계약법",
-  "손해사정이론",
-  "공통",
-  "의학이론",
-  "책임·근재",
-  "제3보험",
-  "자동차보험",
-] as const;
-const SECOND_SUBJECTS = ["의학이론", "책임·근재", "제3보험", "자동차보험"] as const;
-
 export const api = {
   getDashboard: async (_args: Record<string, never>): Promise<ReturnType<typeof loadDashboard>> =>
     loadDashboard(),
@@ -88,7 +77,7 @@ export const api = {
     const id = addCustomTerm({
       term,
       category: args.category,
-      subject: args.subject ?? "공통",
+      subject: args.subject && eligible(args.subject)?args.subject:SUBJECTS[0]!,
       group: args.group ?? "내가 추가한 용어",
       easy,
       example: (args.example ?? "").trim(),
@@ -149,7 +138,7 @@ export const api = {
     getMustKnowProgress(),
 
   gradeSecondEssay: async (args: {
-    subject: (typeof SECOND_SUBJECTS)[number];
+    subject: string;
     topic: string;
     prompt?: string;
     answer: string;

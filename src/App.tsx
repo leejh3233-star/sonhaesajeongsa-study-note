@@ -1,3 +1,13 @@
+import {ReadingControls} from "./components/ReadingControls"
+import {choices as SUBJECTS,TRACK,eligible,tracks,chooseCourse,courseName} from "./course"
+import {WritingLab} from "./WritingLab"
+import {Practical} from "./Practical"
+import {PaperLab} from "./PaperLab"
+import {OutlineGame} from "./OutlineGame"
+import {Today,More} from "./Today"
+import {Challenge} from "./Challenge"
+import {PlainMeaning} from "./components/PlainMeaning"
+import {indexText,normalizeWord,byId} from "./lib/plain"
 import {
   useCallback,
   useEffect,
@@ -56,16 +66,6 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-const SUBJECTS: { id: Subject; label: string; color: string }[] = [
-  { id: "보험업법", label: "1차 보험업법", color: "#2f4bff" },
-  { id: "보험계약법", label: "1차 보험계약법", color: "#7c3aed" },
-  { id: "손해사정이론", label: "1차 손해사정이론", color: "#e8590c" },
-  { id: "공통", label: "공통·법률 말투", color: "#0b7285" },
-  { id: "의학이론", label: "2차 의학이론", color: "#e03131" },
-  { id: "책임·근재", label: "2차 책임·근재", color: "#7c3aed" },
-  { id: "제3보험", label: "2차 제3보험", color: "#0b7285" },
-  { id: "자동차보험", label: "2차 자동차보험", color: "#e8590c" },
-];
 const subjectColor = (s: Subject) =>
   SUBJECTS.find((x) => x.id === s)?.color ?? "#2f4bff";
 
@@ -130,27 +130,8 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 // 새로고침 뒤 복원할 값 검증 (저장값이 깨져 있으면 기본값으로 돌아간다)
-const isSubjectOrAll = isOneOf<Subject | "all">(
-  "보험업법",
-  "보험계약법",
-  "손해사정이론",
-  "공통",
-  "의학이론",
-  "책임·근재",
-  "제3보험",
-  "자동차보험",
-  "all",
-);
-const isSubject = isOneOf<Subject>(
-  "보험업법",
-  "보험계약법",
-  "손해사정이론",
-  "공통",
-  "의학이론",
-  "책임·근재",
-  "제3보험",
-  "자동차보험",
-);
+const isSubjectOrAll=(v:unknown):v is Subject|"all"=> v==="all"||typeof v==="string"&&eligible(v)
+const isSubject=(v:unknown):v is Subject=>typeof v==="string"&&eligible(v)
 const isStatusOrAll = isOneOf<Status | "all">(
   "know",
   "learning",
@@ -190,16 +171,18 @@ function AppInner() {
   // 각 화면에서 복원한다.
   const [tab, setTab] = usePersistentState<Tab>(
     "tab",
-    "game",
-    isOneOf<Tab>("game", "second", "exam", "decode", "must", "card", "quiz", "list", "add"),
+    "today",
+    isOneOf<Tab>("write","outline","today","more","duel","game", "second", "exam", "decode", "must", "card", "quiz", "list", "add"),
   );
   // 한 번 연 탭은 숨기기만 하고 살려 둔다. 분석 중이던 작업과 보던 위치,
   // 적어 둔 글이 다른 탭에 다녀와도 그대로 남아 있게 하기 위해서다.
   const [visited, setVisited] = useState<ReadonlySet<Tab>>(
     () => new Set<Tab>([tab]),
   );
+  const [resetId,bumpReset]=useState(0)
   const [notice, setNotice] = useState("");
   const [cardLaunch, setCardLaunch] = useState<CardLaunch | null>(null);
+  useEffect(()=>{const warn=()=>setNotice("이 기기에 저장할 공간이 부족해요. 브라우저의 저장 공간을 확인해 주세요.");window.addEventListener("study-storage-full",warn);return()=>window.removeEventListener("study-storage-full",warn)},[])
   const [settingsOpen, setSettingsOpen] = useState(false);
   // 앱 설치(홈 화면 추가) — 크롬·엣지는 설치 안내 이벤트가 오고,
   // 아이폰 사파리는 공유 메뉴에서 직접 추가한다.
@@ -410,8 +393,8 @@ function AppInner() {
   const reset = useMutation({
     mutationFn: () => api.resetProgress({}),
     onSuccess: () => {
-      setNotice("암기 기록을 초기화했어요. 처음부터 다시 시작해요.");
-      invalidate();
+      bumpReset(v=>v+1);setNotice("암기 기록을 초기화했어요. 처음부터 다시 시작해요.");
+      queryClient.invalidateQueries();
     },
     onError: () => setNotice("초기화하지 못했어요."),
   });
@@ -435,24 +418,8 @@ function AppInner() {
             뭘 하려면 한참 스크롤해야 했다. 지금은 한 줄짜리 바만 남기고,
             현황과 암기는 게임 학습 탭으로 옮겼다. */}
         <header className="flex items-center gap-2 pt-3">
-          <h1 className="min-w-0 flex-1 truncate text-base font-black">
-            <span className="text-[var(--accent)]">2027 신체손해사정사 · 1·2차</span>
-            {stats && (
-              <span className="ml-2 text-sm font-bold text-[var(--dim)]">
-                암기율 {stats.total ? Math.round((stats.know / stats.total) * 100) : 0}%
-                · 오늘 {stats.todayReviewed}번
-              </span>
-            )}
-          </h1>
-          {tab !== "game" && (
-            <button
-              type="button"
-              onClick={() => switchTab("game", "top")}
-              className="shrink-0 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-black text-[var(--on-accent)] shadow-sm"
-            >
-              🎮 게임 학습
-            </button>
-          )}
+          <h1 className="brand"><span className="brandIcon"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="M4 6a1 1 0 0 1 1-1l7 2 7-2a1 1 0 0 1 1 1v13l-8 2-8-2ZM12 7v14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/><path d="m7 11 2 2 6-7" fill="none" stroke="#ffdc65" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/></svg></span>손해사정사 <span className="brandSub">공부노트</span></h1>
+          <ReadingControls/>
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
@@ -460,9 +427,9 @@ function AppInner() {
             title="AI 설정 (API 키 등록)"
             className="shrink-0 rounded-full bg-[var(--surface)] px-3 py-2 text-sm font-black shadow-sm"
           >
-            ⚙️ 설정
+            설정
           </button>
-          {!isStandalone && (installEvent || isIos) && (
+          {location.protocol!=="file:" && !isStandalone && (installEvent || isIos) && (
             <button
               type="button"
               onClick={handleInstallClick}
@@ -474,6 +441,11 @@ function AppInner() {
             </button>
           )}
         </header>
+        <div role="group" aria-label="시험 과정" className="switcher">
+          {tracks.map(t=><button type="button" key={t} aria-pressed={TRACK===t} onClick={()=>{
+          if(TRACK!==t&&jobs.jobs.some(j=>j.status==="queued"||j.status==="running")&&!confirm("과정을 바꾸면 진행 중인 분석이 중단돼요. 이동할까요?"))return
+          chooseCourse(t)}}>{courseName(t)}</button>)}
+        </div>
         {installGuideOpen && (
           <div className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
             <p className="font-black">📲 홈 화면에 앱으로 설치하기</p>
@@ -529,6 +501,10 @@ function AppInner() {
 
         {/* 한 번 연 탭은 숨기기만 한다. 분석 작업·보던 문제·적어 둔 글이
             다른 탭에 다녀와도 그대로 이어진다. */}
+        {dash.data && visited.has("today") && <div hidden={tab!=="today"}><Today key={resetId} terms={terms} onGo={t=>switchTab(t,"top")} onMark={(termKey,status)=>setStatus.mutate({termKey,status})}/></div>}
+        {TRACK!=="공통" && visited.has("outline")&&<div hidden={tab!=="outline"}><OutlineGame/></div>}
+        {dash.data && visited.has("duel") && <div hidden={tab!=="duel"}><Challenge terms={terms} onAnswer={(termKey,correct)=>recordQuiz.mutate({termKey,correct})}/></div>}
+        {visited.has("more")&& <div hidden={tab!=="more"}><More onGo={t=>switchTab(t,"top")}/></div>}
         {dash.data && stats && visited.has("game") && (
           <div hidden={tab !== "game"}>
             <Game
@@ -559,9 +535,13 @@ function AppInner() {
             />
           </div>
         )}
+        {TRACK!=="공통"&&visited.has("write")&&<div hidden={tab!=="write"}>
+          <WritingLab active={tab==="write"} back={()=>switchTab("second","top")}/>
+        </div>}
         {visited.has("second") && (
           <div hidden={tab !== "second"}>
-            <Second
+            {TRACK!=="공통"&&<button type="button" className="writeOpen" onClick={()=>switchTab("write","top")}><b>약술 따라 쓰기</b>예시 답안부터 백지까지　›</button>}
+            {TRACK==="신체"?<Second
               terms={terms}
               active={tab === "second"}
               onNotice={setNotice}
@@ -574,12 +554,12 @@ function AppInner() {
                 })
               }
               onGoTab={(next) => switchTab(next, "top")}
-            />
+            />:TRACK!=="공통"?<Practical active={tab==="second"} onNotice={setNotice} onSubjectCards={subject=>launchCards({subject:subject as Subject,group:"all",randomCount:0,weakOnly:false})}/>:null}
           </div>
         )}
         {visited.has("exam") && (
           <div hidden={tab !== "exam"}>
-            <Exam terms={terms} onNotice={setNotice} />
+            {TRACK==="공통"?<Exam terms={terms} onNotice={setNotice} />:<PaperLab active={tab==="exam"}/>}
           </div>
         )}
         {visited.has("decode") && (
@@ -673,54 +653,18 @@ function AppInner() {
 
       <JobPill onOpen={openJob} />
 
-      <nav
-        aria-label="공부 메뉴"
-        className="pb-safe fixed inset-x-0 bottom-0 border-t border-[var(--border)] bg-[var(--surface)]"
-      >
-        <div className="mx-auto grid max-w-3xl grid-cols-9">
-          {(
-            [
-              ["game", "🎮 게임"],
-              ["second", "🎓 2차"],
-              ["exam", "기출"],
-              ["decode", "문장"],
-              ["must", "암기"],
-              ["card", "카드"],
-              ["quiz", "퀴즈"],
-              ["list", "목록"],
-              ["add", "추가"],
-            ] as [Tab, string][]
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => switchTab(id)}
-              className={`relative py-3 text-[10px] font-black sm:text-sm ${
-                tab === id
-                  ? "text-[var(--accent)]"
-                  : "text-[var(--dim)]"
-              }`}
-            >
-              <span
-                className={`mx-auto mb-1 block h-1 w-8 rounded-full ${
-                  tab === id ? "bg-[var(--accent)]" : "bg-transparent"
-                }`}
-              />
-              {label}
-              {jobs.jobs.some(
-                (j) =>
-                  j.tab === id &&
-                  (j.status === "queued" || j.status === "running"),
-              ) && (
-                <span
-                  aria-label="분석 중"
-                  className="absolute right-[18%] top-2 h-2 w-2 animate-pulse rounded-full bg-[var(--coral)]"
-                />
-              )}
-            </button>
-          ))}
-        </div>
+      <nav className="dock" aria-label="공부 메뉴"><div>
+       {([
+        ["today","오늘","M3 10 12 3 21 10V21H15V14H9V21H3Z"],
+        ["game","게임","M9 6H15Q20 4 21 12L22 17Q22 22 17 18L15 16H9L7 18Q2 22 2 17L3 12Q4 4 9 6ZM8 10V14M6 12H10M15 13H15.3M18 10H18.3"],
+        ["exam","기출","M5 3H15L20 8V21H5ZM14 3V9H20M9 12H15M9 16H13"],
+        TRACK==="공통"?["quiz","퀴즈","M4 4H20V20H4ZM8 12L11 15 17 9"]:["second","실전","M14 6L18 10M4 20 9 19 21 7 17 3 5 15ZM12 21H21"],
+        ["more","더보기","M4 5H9V10H4ZM15 5H20V10H15ZM4 15H9V20H4ZM15 15H20V20H15Z"]
+       ] as [Tab,string,string][]).map(([id,name,d])=>{
+         const current=tab==="write"?"second":tab==="duel"||tab==="outline"?"game":(["card","must","decode","list","add"].includes(tab)||tab==="quiz"&&TRACK!=="공통")?"more":tab
+         return <button type="button" key={id} aria-current={current===id?"page":undefined} onClick={()=>switchTab(id,id===tab?"top":"restore")}>
+         <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>{name}</button>
+       })}</div>
       </nav>
     </div>
   );
@@ -1278,7 +1222,7 @@ function CardStudy({
             />
           </div>
 
-          <div className="flip-scene mt-3 h-[290px] sm:h-[340px]">
+          <div className={`flip-scene mt-3 ${flipped?"expandedCard":""}`}>
             <div className={`flip-inner ${flipped ? "flipped" : ""}`}>
               <button
                 type="button"
@@ -1319,23 +1263,11 @@ function CardStudy({
               </button>
 
               <div
-                className="flip-face flip-back rounded-[20px] bg-[var(--surface)] p-6 shadow-md"
+                key={current.key} className="flip-face flip-back rounded-[20px] bg-[var(--surface)] p-4 shadow-md"
                 style={{ borderTop: `8px solid ${catColor(current.category)}` }}
               >
                 <p className="text-2xl font-black">{current.term}</p>
-                <p className="mt-3 text-lg font-bold leading-relaxed">
-                  {current.easy}
-                </p>
-                {current.example && (
-                  <p className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-3 leading-relaxed text-[var(--dim)]">
-                    예) {current.example}
-                  </p>
-                )}
-                {current.memory && (
-                  <p className="mt-3 text-base font-black text-[var(--accent)]">
-                    한 줄 암기 · {current.memory}
-                  </p>
-                )}
+                <PlainMeaning term={current}/>
                 <button
                   type="button"
                   onClick={() => setFlipped(false)}
@@ -1768,7 +1700,7 @@ function ChoiceQuiz({
               이 뜻에 맞는 용어는?
             </p>
             <p className="mt-1 text-xl font-bold leading-relaxed">
-              {q.term.easy}
+              {byId.get(q.term.key)?.easy ?? q.term.easy}
             </p>
           </>
         )}
@@ -1792,7 +1724,7 @@ function ChoiceQuiz({
               onClick={() => choose(opt.key)}
               className={`rounded-2xl px-5 py-4 text-left font-bold leading-relaxed ${cls}`}
             >
-              {q.askDefinition ? opt.easy : opt.term}
+              {q.askDefinition ? (byId.get(opt.key)?.easy ?? opt.easy) : opt.term}
               {answered && isAnswer && " ✓"}
               {answered && isPicked && !isAnswer && " ✕"}
             </button>
@@ -1808,17 +1740,7 @@ function ChoiceQuiz({
           <p className="text-lg font-black">
             {wasCorrect ? "맞혔어요!" : `아쉬워요. 정답은 ${q.term.term}이에요.`}
           </p>
-          <p className="mt-2 leading-relaxed">{q.term.easy}</p>
-          {q.term.example && (
-            <p className="mt-2 leading-relaxed text-[var(--dim)]">
-              예) {q.term.example}
-            </p>
-          )}
-          {q.term.memory && (
-            <p className="mt-2 font-black text-[var(--accent)]">
-              한 줄 암기 · {q.term.memory}
-            </p>
-          )}
+          <PlainMeaning term={q.term}/>
           <button
             type="button"
             onClick={() => {
@@ -1881,10 +1803,10 @@ function TermList({
     if (subject !== "all" && t.subject !== subject) return false;
     if (group !== "all" && `${t.subject}|${t.group}` !== group) return false;
     if (status !== "all" && t.status !== status) return false;
-    const q = query.trim();
+    const q = normalizeWord(query.trim());
     if (
       q &&
-      !`${t.term} ${t.easy} ${t.memory} ${t.subject} ${t.group}`.includes(q)
+      !(indexText(t)+"|"+normalizeWord(t.subject+t.group)).includes(q)
     )
       return false;
     return true;
@@ -1906,7 +1828,7 @@ function TermList({
         항목별로 나눠 둔 용어 {terms.length}개
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        과목 {SUBJECTS.length}개, 세부 항목 {groupStats.length}개로 나눴어요.
+        {TRACK==="공통"?"필기 3과목과 법률 표현":SUBJECTS.length+"과목"} · 세부 항목 {groupStats.length}개
         항목마다 외운 개수를 보고, 그 항목만 카드로 외우거나 랜덤으로 섞어
         공부할 수 있어요.
       </p>
@@ -1917,7 +1839,7 @@ function TermList({
           aria-label="용어 검색"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="용어·뜻·항목으로 검색해 보세요"
+          placeholder="용어·쉬운 말·시험 표현·예시 검색"
           className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 font-bold outline-none focus:border-[var(--accent)]"
         />
       </label>
@@ -2000,7 +1922,7 @@ function TermList({
         {filtered.length}개 용어 · {sections.length}개 항목
       </p>
 
-      <div className="mt-2 grid gap-6">
+      <div className="mt-2 grid grid-cols-1 gap-6">
         {sections.map(({ stat, items }) => (
           <div key={`${stat.subject}|${stat.group}`}>
             <div className="rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
@@ -2046,7 +1968,7 @@ function TermList({
               </div>
             </div>
 
-            <div className="mt-2 grid gap-2">
+            <div className="mt-2 grid grid-cols-1 gap-2">
               {items.map((t) => {
                 const open = openKey === t.key;
                 return (
@@ -2075,9 +1997,7 @@ function TermList({
                             </span>
                           )}
                         </span>
-                        <span className="block truncate text-sm text-[var(--dim)]">
-                          {t.memory || t.easy}
-                        </span>
+                        {!open&&<span className="block truncate text-sm text-[var(--dim)]">{t.group}</span>}
                       </span>
                       <span className="shrink-0 text-xs font-bold text-[var(--dim)]">
                         {catLabel(t.category)}
@@ -2091,17 +2011,7 @@ function TermList({
                         <p className="text-sm font-black text-[var(--accent)]">
                           {t.subject} · {t.group}
                         </p>
-                        <p className="mt-1 leading-relaxed font-bold">{t.easy}</p>
-                        {t.example && (
-                          <p className="mt-2 rounded-xl bg-[var(--surface2)] px-4 py-3 leading-relaxed text-[var(--dim)]">
-                            예) {t.example}
-                          </p>
-                        )}
-                        {t.memory && (
-                          <p className="mt-2 font-black text-[var(--accent)]">
-                            한 줄 암기 · {t.memory}
-                          </p>
-                        )}
+                        <PlainMeaning term={t}/>
                         <div className="mt-3 grid grid-cols-3 gap-2">
                           {(["unknown", "learning", "know"] as Status[]).map((s) => (
                             <button
@@ -2210,7 +2120,7 @@ function AddTerm({
   );
   const [subject, setSubject] = usePersistentState<Subject>(
     "add:subject",
-    "보험계약법",
+    SUBJECTS[0]!.id,
     isSubject,
   );
   const [group, setGroup] = usePersistentState("add:group", "", isString);
@@ -2262,7 +2172,7 @@ function AddTerm({
     <section aria-label="용어 추가" className="mt-6">
       <h2 className="text-xl font-black">책에서 만난 용어, 직접 추가해요</h2>
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        박손사 책을 보다가 막히는 용어가 나오면 여기에 적어 두세요. 과목과
+        교재를 보다가 막히는 용어가 나오면 여기에 적어 두세요. 과목과
         세부 항목을 골라 두면 항목별 카드·랜덤 공부와 퀴즈에도 같이
         나와요.
       </p>
@@ -2399,7 +2309,7 @@ function AddTerm({
       {customTerms.length > 0 && (
         <div className="mt-6">
           <h3 className="font-black">내가 추가한 용어 {customTerms.length}개</h3>
-          <div className="mt-2 grid gap-2">
+          <div className="mt-2 grid grid-cols-1 gap-2">
             {customTerms.map((t) => (
               <div
                 key={t.key}

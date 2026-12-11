@@ -5,7 +5,7 @@
     "react-dom": "19.2.5",
     "zod": "4.4.3"
   },
-  "description": "2027 신체손해사정사 1·2차 공부노트 — 용어 암기, 기출 분해, 문장·사진 풀기, 필수 암기, 게임, 2차 약술 첨삭",
+  "description": "2027 손해사정사 1·2차 공부노트 — 용어 암기, 기출 분해, 문장·사진 풀기, 필수 암기, 게임, 2차 약술 첨삭",
   "devDependencies": {
     "@tailwindcss/vite": "4.1.13",
     "@types/node": "^26.6.12",
@@ -21,11 +21,13 @@
   "packageManager": "bun@1.4.4",
   "private": true,
   "scripts": {
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.json && node scripts/preflight.mjs && vite build",
+    "check": "bun scripts/check.ts",
+    "portable": "bun run build && node scripts/portable.mjs",
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "type": "module",
-  "version": "1.0.0"
+  "version": "2.1.0"
 }

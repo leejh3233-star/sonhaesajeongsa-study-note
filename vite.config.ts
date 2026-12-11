@@ -1,9 +1,19 @@
+import {readFileSync,writeFileSync} from "node:fs"
+import {createHash} from "node:crypto"
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    name:"precache-study-assets",apply:"build",
+    writeBundle(_,bundle){
+      const files=Object.keys(bundle).filter(p=>p.startsWith("assets/")).map(p=>"/"+p)
+      const sw=readFileSync("public/sw.js","utf8")
+      const id=createHash("sha256").update(sw+JSON.stringify(files)+readFileSync("index.html")+readFileSync("public/manifest.webmanifest")).digest("hex").slice(0,14)
+      writeFileSync("dist/sw.js",sw.replace("__BUILD__",id).replace("/*__ASSETS__*/",files.map(f=>","+JSON.stringify(f)).join("")))
+    }
+  }],
   build: {
     outDir: "dist",
     // 기출·용어 데이터가 커서 번들이 chunk 경고 기준을 넘는다.

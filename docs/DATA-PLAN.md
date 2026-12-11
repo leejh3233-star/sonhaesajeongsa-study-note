@@ -1,4 +1,6 @@
-# Data Plan
+# 이전 버전의 데이터 수집 기록
+
+> 2026. 12. 12. 정정. 아래 기록은 최초 수집 당시의 자료이다. **현재 채점은 [정답 대조 기록](REVIEW-EXAMS.md)과 보정된 questions.ts를 따른다.** 제49회 손해사정사 보험계약법 40번 정답은 ③이다.
 
 No external data sources. Core content is authored in `server/src/terms.ts`
 (essential terms + legal-speech glossary, written in plain Korean) plus user
@@ -19,7 +21,7 @@ not real past-exam questions.
   - https://newbt.kr/%EC%8B%9C%ED%97%98/%EC%86%90%ED%95%B4%EC%82%AC%EC%A0%95%EC%82%AC%201%EC%B0%A8/2025%EB%85%84%20%EC%A0%9C48%ED%9A%8C/%EC%86%90%EC%82%AC%EB%A1%9C%EB%93%9C
   - https://newbt.kr/%EC%8B%9C%ED%97%98/%EC%86%90%ED%95%B4%EC%82%AC%EC%A0%95%EC%82%AC%201%EC%B0%A8/2026%EB%85%84%20%EC%A0%9C49%ED%9A%8C/%EC%86%90%EC%82%AC%EB%A1%9C%EB%93%9C
 - 정답: 제48회는 보험개발원 가답안(https://www.insis.or.kr:8443/data/down/48_1.pdf),
-  제49회는 확정답안 기준. 제49회 보험계약법 40번 복수정답(3·4),
+  제49회는 확정답안 기준. 제49회 보험계약법 40번은 초기 입력 오류를 정정했고,
   손해사정이론 32번 전원정답을 반영. 제49회 정답 번호는 공개 CBT
   (https://pickq.net/exam/adjuster-2026-49-1-A)의 정답 키와 대조해 확인.
 - 기출 단어 분석: 용어집 단어의 출현 횟수를 240문제 전체에서 세어 표시.

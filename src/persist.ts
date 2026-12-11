@@ -1,3 +1,4 @@
+import {TRACK,prefix,eligible} from './course'
 import {
   useEffect,
   useState,
@@ -9,7 +10,38 @@ import {
 // 스크롤 등)를 이 기기의 브라우저 저장소에 남겨 둔다. 공부 기록도
 // localStorage에 저장되므로 여기에는 "어디까지 봤는지"만 들어간다.
 
-const PREFIX = "sonhae-study:v1:";
+const oldPrefix="sonhae-study:v1:"
+const storageKey=(k:string)=>(k==="ai-settings"?oldPrefix:prefix)+k
+// 기존 기기에서 최초로 여는 과정만 복제한다. 원본 v1은 그대로 보존한다.
+export function copyLegacy(){
+ try{
+  if(localStorage.getItem(prefix+"copied"))return
+  const take=(name:string,filter?:(r:any)=>boolean)=>{
+   const raw=localStorage.getItem(oldPrefix+name)
+   if(raw==null||localStorage.getItem(prefix+name)!=null)return
+   const value=JSON.parse(raw)
+   if(filter&&!Array.isArray(value))return
+   localStorage.setItem(prefix+name, JSON.stringify(filter?value.filter(filter):value))
+  }
+  if(TRACK==="신체"||TRACK==="공통"){
+   take("store:custom-terms",r=>eligible(r.subject||"공통"))
+   take("store:seq")
+   take("store:passages",r=>eligible((r.subject||"공통").split(" · ")[0])||TRACK==="공통"&&r.subject==="사진")
+   if(TRACK==="신체")take("store:second-attempts")
+   else take("store:exam-attempts")
+   const custom=JSON.parse(localStorage.getItem(prefix+"store:custom-terms")||"[]")
+   take("store:progress",r=>{
+    if(typeof r.termKey!=="string")return false
+    if(r.termKey.startsWith("custom-"))return custom.some((t:any)=>"custom-"+t.id===r.termKey)
+    const second=/^(med-|third-|liab-|auto-|s2-|mk-s2-)/.test(r.termKey)
+    return TRACK==="신체"?second:!second
+   })
+  }
+  localStorage.setItem(prefix+"copied","true")
+ }catch{}
+}
+copyLegacy()
+
 
 export function readStored<T>(
   key: string,
@@ -17,7 +49,7 @@ export function readStored<T>(
   validate?: (value: unknown) => value is T,
 ): T {
   try {
-    const raw = window.localStorage.getItem(PREFIX + key);
+    const raw = window.localStorage.getItem(storageKey(key));
     if (raw === null) return fallback;
     const parsed: unknown = JSON.parse(raw);
     if (validate && !validate(parsed)) return fallback;
@@ -29,9 +61,9 @@ export function readStored<T>(
 
 export function writeStored(key: string, value: unknown): void {
   try {
-    window.localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    window.localStorage.setItem(storageKey(key), JSON.stringify(value));
   } catch {
-    // 저장 공간이 막혀 있어도 공부는 계속할 수 있어야 한다.
+    window.dispatchEvent(new Event("study-storage-full"));
   }
 }
 

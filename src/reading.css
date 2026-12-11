@@ -1,0 +1,124 @@
+/* 본문과 조작부를 분리해 본문 확대가 내비게이션 높이를 바꾸지 않도록 한다. */
+:root[data-read-size]{
+ --read-body:18px;--read-line:1.85;
+ --read-caption:calc(var(--read-body) - 2px);
+ --dim:#435576;
+ --text-xs:14px;--text-xs--line-height:1.55;
+ --text-sm:16px;--text-sm--line-height:1.6;
+ --text-base:var(--read-body);--text-base--line-height:var(--read-line);
+ --text-lg:calc(var(--read-body) + 1px);--text-lg--line-height:1.55;
+ --text-xl:calc(var(--read-body) + 3px);--text-xl--line-height:1.5;
+}
+:root[data-read-size="1"]{--read-body:20px}
+:root[data-read-size="2"]{--read-body:22px}
+:root[data-read-gap="0"]{--read-line:1.65}
+:root[data-read-gap="2"]{--read-line:2.1}
+@media(prefers-color-scheme:dark){
+ :root[data-read-size]{--dim:#c1cee4}
+}
+:root[data-read-size] main{font-size:var(--read-body);line-height:1.55}
+:root[data-read-size] main :is(button,select,summary){overflow-wrap:anywhere}
+:root[data-read-size] main :where(button,select,summary){font-size:16px;line-height:1.45}
+:root[data-read-size] main :is(button,select,input,textarea){min-width:0;max-width:100%}
+:root[data-read-size] main :is(h2,h3,h4,legend){overflow-wrap:anywhere}
+:root[data-read-size] main :is(p,ol,ul,li,blockquote,article,table,pre,textarea,[class*="leading-relaxed"],[class*="leading-[1."],button.leading-snug,button.text-left.font-bold,.outlineGuide,.storyBox,.plainMeaning,.plainScene,.pairPanel p,.pairCues,.plainMemory,.deeper p,.labProblem,.labCue,.judgeCue,.judgeRow,.copyDiff,.wordChoices button){
+ font-size:var(--read-body);line-height:var(--read-line);overflow-wrap:anywhere;letter-spacing:0
+}
+:root[data-read-size] main :is(.flipNote h2.long,.flipNote h3,.labHeading,.writeCompare h3,p.text-xl,p.text-lg){
+ font-size:calc(var(--read-body) + 2px);line-height:var(--read-line)
+}
+:root[data-read-size] :is(.wordGuide,.writingLab,.plainMeaning,.round) :is(.guideSub,.pairPanel>b,.plainScene b,.deeper summary,.judgeRow span,.traceBar b,.copyDiff>span,.copyDiff small,.guideWord>span,.labCue b){
+ font-size:var(--read-caption);line-height:1.6
+}
+:root[data-read-size] main :is(.studyGrid strong,.jump button,.guideOpen b,.writeOpen b){font-size:clamp(16px,4.6vw,var(--read-body));line-height:1.5}
+:root[data-read-size] main .studyGrid small{font-size:14px;line-height:1.55}
+:root[data-read-size] main .hero .heroText p{font-size:var(--read-body);line-height:var(--read-line);max-width:70%;text-wrap:balance}
+:root[data-read-size] main :is(.dayRow,.quickDuel,.guideOpen,.writeOpen,.guideTitle,.storyHead,.labLine,.wordChoices){flex-wrap:wrap}
+:root[data-read-size] main .wordChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-read-size] main .wordChoices button{width:auto;padding:5px 8px}
+:root[data-read-size] main :is(.studyGrid,.jump,.pairStack,.labModes,.rate,.maskBar)>*{min-width:0}
+:root[data-read-size] main .flip-scene{height:auto;min-height:300px}
+:root[data-read-size] main .flip-inner:not(.flipped)>button.flip-face,
+:root[data-read-size] main .flip-inner.flipped .flip-back{position:relative;overflow:visible;min-height:300px}
+:root[data-read-size] main button[aria-label^="용어 카드"]{font-size:var(--read-body);line-height:var(--read-line)}
+:root[data-read-size] main :is(.text-2xl,.text-4xl,.text-5xl):is(p,h2){font-size:max(1.5rem,calc(var(--read-body) + 4px));line-height:1.5}
+:root[data-read-size] main textarea{font-size:var(--read-body)!important;line-height:var(--read-line)!important}
+:root[data-read-size] main .guideInput input{font-size:var(--read-body)!important}
+:root[data-read-size] main .guideInput button{height:100%}
+:root[data-read-size] main .guideBody{min-height:0}
+/* 옅은 예시와 입력한 글은 글꼴, 간격, 폭, 줄바꿈이 늘 동일해야 한다. */
+:root[data-read-size] main .writingSheet :is(.copyGhost,textarea){
+ font-size:var(--read-body)!important;line-height:var(--read-line)!important;
+ font-family:inherit;font-weight:500;letter-spacing:0!important;word-spacing:0;
+ white-space:pre-wrap;word-break:break-all!important;overflow-wrap:anywhere;
+ padding:12px 13px 18px;tab-size:4;box-sizing:border-box;font-kerning:none;
+ font-variant-ligatures:none;text-indent:0;scrollbar-width:none
+}
+:root[data-read-size] main .writingSheet .copyGhost{color:color-mix(in srgb,var(--text) 51%,transparent)}
+:root[data-read-size] main .writingSheet.deep .copyGhost{color:color-mix(in srgb,var(--text) 72%,transparent)}
+
+:root[data-read-size] main header{flex-wrap:wrap;gap:6px}
+:root[data-read-size] main header .brand{min-width:max-content}
+:root[data-read-size] main header button{font-size:14px}
+:root[data-read-size] main header button.readTrigger{
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;
+ min-height:44px;white-space:nowrap;font-weight:750;border-radius:11px;color:var(--text)
+}
+.readTrigger b{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--tint);font-size:18px;color:var(--accent);font-weight:850;line-height:1}
+:root[data-read-size] main header button.readTrigger:hover{background:var(--tint)!important}
+@media(max-width:479px){
+ :root[data-read-size] main header .brandSub{display:none}
+ :root[data-read-size] main header{gap:4px}
+ :root[data-read-size] main header button{padding-inline:4px!important}
+ :root[data-read-size] main :is(.guideOpen,.writeOpen){row-gap:1px;font-size:14px}
+ :root[data-read-size] main .guideOpen{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto}
+ :root[data-read-size] main :is(.grid-cols-3,.grid-cols-2):has(>button[aria-label^="용어 카드"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-read-size] main .guideChips button{font-size:14px}
+ :root[data-read-size="2"] main .pairStack{grid-template-columns:minmax(0,1fr)}
+ :root[data-read-size] main .maskBar button{font-size:14px;letter-spacing:-.025em;line-height:1.4;padding-block:6px}
+ :root[data-read-size] main .guideWord>span{float:none;display:block;margin-bottom:4px}
+}
+@media(max-width:360px){
+ :root[data-read-size] main header .brand{font-size:16px;gap:4px}
+ :root[data-read-size] main header .brandIcon{width:29px;height:29px}
+ :root[data-read-size] main :is(.switcher,.dayRow,.rate) button{font-size:14px}
+ :root[data-read-size] main .guideOpen{grid-template-columns:auto minmax(0,1fr) auto;text-align:left}
+ :root[data-read-size] main .guideOpen span{grid-row:2;grid-column:2}
+ :root[data-read-size] main .guideOpen strong{grid-row:1/3;grid-column:3}
+}
+@media(max-height:460px){
+ :root[data-read-size] main .wordGuide[open]{display:block;overflow:auto;overscroll-behavior:contain}
+ :root[data-read-size] main .guideBody{overflow:visible}
+ :root[data-read-size] main .round .rate{position:static}
+}
+
+/* 네이티브 dialog가 초점 가두기와 Esc 닫기를 맡는다. */
+.readDialog{width:min(450px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:auto;padding:0;border:1px solid var(--border);border-radius:22px;background:var(--surface);color:var(--text);box-shadow:0 22px 62px #08153236;overscroll-behavior:contain;overflow-y:auto}
+.readDialog::backdrop{background:#09172b8f}
+.readInside{padding:16px 20px 20px;font-size:16px;line-height:1.5}
+.readTop,.readActions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.readTop h2{font-weight:850;font-size:21px}
+.readDialog button{min-width:44px;min-height:44px;border-radius:12px;font-weight:760}
+.readTop button{display:grid;place-items:center;color:var(--dim)}
+.readPreview{background:var(--surface2);padding:12px 15px;border:1px solid var(--border);border-radius:15px;margin-top:10px}
+.readPreview strong{color:var(--accent);font-size:14px;font-weight:800}
+.readPreview p{margin:5px 0 0;font-size:var(--read-body);line-height:var(--read-line);letter-spacing:0}
+.readChoice{margin-top:18px;min-width:0}
+.readChoice legend{font-size:16px;font-weight:800;margin-bottom:7px}
+.readChoice>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.readChoice label{position:relative;cursor:pointer}
+.readChoice input{position:absolute;width:1px;height:1px;opacity:0}
+.readChoice span{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--border);color:var(--text);border-radius:11px;min-height:46px;padding:5px 2px;font-size:15px;font-weight:700}
+.readChoice input:checked+span{background:var(--base);color:#fff;border-color:var(--base);font-weight:850}
+.readChoice input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.readNotice{margin:14px 0;color:var(--dim);font-size:14px}
+.readActions button:first-child{color:var(--dim);padding-inline:8px}
+.readActions button:last-child{background:var(--base);color:white;flex:1}
+@media(max-width:365px){.readInside{padding:10px 13px 14px}.readChoice span{font-size:14px}}
+@media(max-height:700px){
+ .readInside{padding-block:6px 10px}
+ .readChoice{margin-top:8px}
+ .readNotice{margin:9px 0}
+ .readPreview{margin-top:4px;padding:8px 11px}
+}
+@media(forced-colors:active){.readChoice input:checked+span{outline:3px solid Highlight;outline-offset:-4px}}
