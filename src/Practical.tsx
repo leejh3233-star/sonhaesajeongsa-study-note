@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {TRACK, SUBJECTS} from './course'
 import {api} from './api'
@@ -8,7 +8,10 @@ import {getActiveKey, isFileMode, OFFLINE_AI_MESSAGE} from './lib/ai'
 import {splitModelAnswer} from './lib/text'
 import {isBoolean, isFiniteNumber, isOneOf, isString, isStringArray, usePersistentState} from './persist'
 
-type Props = {onNotice:(s:string)=>void; active?:boolean; onSubjectCards?:(subject:string)=>void}
+import writing from './writing.json'
+import {PracticeTopics, showEssay, type PracticeTopic} from './components/PracticeTopics'
+
+type Props = {terms:readonly {subject:string;status:string}[]; onNotice:(s:string)=>void; active?:boolean; onSubjectCards:(subject:string)=>void}
 type Lesson = [title:string, prompt:string, outline:string, hint:string]
 // 각 항목은 기출에서 다룬 개념을 다시 묻는 독립 창작 연습이다.
 export const lessons:Record<string,Lesson[]> = {
@@ -266,9 +269,29 @@ function Timer({active=true,onNotice}:Props) {
   </div>
 }
 
-type Notebook = {subject:string; lesson:Lesson; id:string}
-function Essay({subject,lesson,id,onNotice}:Notebook&Props) {
-  const [title,prompt,outline,hint]=lesson
+const guides:Record<string,string>={
+  '회계원리':'원가의 흐름과 손익을 계산하고, 각 금액이 어떻게 정해졌는지 설명해 보세요.',
+  '해상보험':'선박과 적하의 손해를 구분하고 사고별 보상 조건과 비용을 정리해 보세요.',
+  '책임·화재·기술':'사고 원인과 손해를 입은 대상을 확인한 뒤 책임과 보상 범위를 짚어 보세요.',
+  '대물·차량':'대물배상과 자기차량손해를 구분하고 수리비와 부대비용을 정리해 보세요.',
+  '구조·정비':'장치의 역할부터 손상 원인, 점검과 정비 순서까지 설명해 보세요.',
+}
+
+// 목차 게임의 짧은 암기어와 별개로 실전과 답안 틀에는 약술 교재의 소제목을 쓴다.
+export function practiceTopics(subject:string):PracticeTopic[]{
+  return lessons[subject].map(([title,,,hint])=>{
+    const entry=writing.find(x=>x.subject===subject&&x.title===title)
+    if(!entry)throw new Error('약술 목차 누락 · '+subject+' · '+title)
+    return {
+      id:TRACK+'-'+subject+'-'+title,title,hint,prompt:entry.prompt,
+      points:entry.parts.map(([heading,,sentence])=>({heading,sentence})),
+    }
+  })
+}
+
+type Notebook = {subject:string; topic:PracticeTopic; id:string}
+function Essay({subject,topic,id,onNotice}:Notebook&Props) {
+  const {title,prompt,hint}=topic
   const [draft,setDraft]=usePersistentState(key+id+':draft','',isString)
   const [reveal,setReveal]=usePersistentState(key+id+':outline',false,isBoolean)
   const [undo,setUndo]=useState('')
@@ -277,7 +300,7 @@ function Essay({subject,lesson,id,onNotice}:Notebook&Props) {
   const client=useQueryClient()
   const label=subject+' 약술 · '+title
   const grading=busy||jobs.jobs.some(j=>j.kind==='essay'&&j.label===label&&(j.status==='running'||j.status==='queued'))
-  const steps=outline.split('|')
+  const steps=topic.points.map(point=>point.heading)
   async function grade(){
     if(grading)return
     if(isFileMode()){onNotice(OFFLINE_AI_MESSAGE);return}
@@ -355,38 +378,44 @@ function History({subject,onNotice}:{subject:string;onNotice:Props['onNotice']})
 
 function PracticeLesson(props:Props&{subject:string}){
   const {subject,onNotice}=props
-  const pool=lessons[subject]
-  const [title,setTitle]=usePersistentState(key+subject+':lesson',pool[0][0],isString)
-  const lesson=pool.find(l=>l[0]===title)??pool[0]
-  const topicKey=(x:Lesson)=>'s2-'+TRACK+'-'+subject+'-'+x[0]
-  const id=topicKey(lesson)
+  const pool=practiceTopics(subject)
+  const [title,setTitle]=usePersistentState(key+subject+':lesson',pool[0].title,isString)
+  const [openTopic,setOpenTopic]=usePersistentState(key+subject+':open-topic','',isString)
+  const essaySection=useRef<HTMLElement>(null)
+  const topic=pool.find(t=>t.title===title)??pool[0]
+  const id='s2-'+topic.id
   const client=useQueryClient()
   const progress=useQuery({queryKey:['second-progress'],queryFn:()=>api.getSecondProgress({})})
   const status=new Map(progress.data?.items.map(x=>[x.key,x.status]))
-  const mark=useMutation({mutationFn:(next:'know'|'learning')=>api.setStatus({termKey:id,status:next}),
+  const mark=useMutation({mutationFn:(args:{termKey:string;status:'know'|'learning'})=>api.setStatus(args),
     onSuccess:()=>client.invalidateQueries({queryKey:['second-progress']}),onError:()=>onNotice('저장하지 못했어요.')})
-  const learned=pool.filter(x=>status.get(topicKey(x))==='know').length
   function pick(){
-    const others=pool.filter(x=>x!==lesson)
-    const weak=others.filter(x=>status.get(topicKey(x))!=='know')
+    const others=pool.filter(t=>t!==topic)
+    const weak=others.filter(t=>status.get('s2-'+t.id)!=='know')
     const list=weak.length?weak:others
-    if(list.length)setTitle(list[Math.floor(Math.random()*list.length)][0])
+    if(list.length)setTitle(list[Math.floor(Math.random()*list.length)].title)
   }
   return <>
-    <section className={panel+' space-y-3'} aria-label="목차와 약술 연습">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-lg font-black">핵심 목차와 약술</h3>
-        <span className={muted}>외웠어요 {learned} / {pool.length}</span>
-      </div>
-      <select className={field+' font-bold'} aria-label="약술 연습 주제 고르기" value={lesson[0]} onChange={e=>setTitle(e.target.value)}>
-        {pool.map((l,i)=><option key={l[0]} value={l[0]}>{i+1}. {l[0]}{status.get(topicKey(l))==='know'?' ✓':status.get(topicKey(l))==='learning'?' · 복습':''}</option>)}
+    <PracticeTopics label={subject} guide={guides[subject]} topics={pool}
+      subjectTerms={props.terms.filter(t=>t.subject===subject)} statusByKey={status}
+      openTopic={openTopic} onToggle={setOpenTopic}
+      onCards={()=>props.onSubjectCards(subject)}
+      onMark={(termKey,status)=>mark.mutate({termKey,status})}
+      onWrite={selected=>{
+        if(selected)setTitle(selected.title)
+        showEssay(essaySection.current)
+      }}/>
+    <section ref={essaySection} tabIndex={-1} className={panel+' scroll-mt-3 space-y-3'} aria-label="목차와 약술 연습">
+      <h3 className="text-lg font-black">✍️ {subject} 약술 쓰기 연습</h3>
+      <select className={field+' font-bold'} aria-label="약술 연습 주제 고르기" value={topic.title} onChange={e=>setTitle(e.target.value)}>
+        {pool.map((t,i)=><option key={t.id} value={t.title}>{i+1}. {t.title}{status.get('s2-'+t.id)==='know'?' ✓':status.get('s2-'+t.id)==='learning'?' · 복습':''}</option>)}
       </select>
       <div className="flex flex-wrap gap-1.5">
         <button type="button" className={button()} onClick={pick}>랜덤 주제</button>
         {(['learning','know'] as const).map(s=><button key={s} type="button" className={button(status.get(id)===s)}
-          aria-pressed={status.get(id)===s} onClick={()=>mark.mutate(s)}>{s==='know'?'외웠어요':'헷갈려요'}</button>)}
+          aria-pressed={status.get(id)===s} onClick={()=>mark.mutate({termKey:id,status:s})}>{s==='know'?'외웠어요':'헷갈려요'}</button>)}
       </div>
-      <Essay key={id} {...props} id={id} lesson={lesson}/>
+      <Essay key={id} {...props} id={id} topic={topic}/>
     </section>
     <History subject={subject} onNotice={onNotice}/>
   </>
@@ -406,7 +435,7 @@ export function Practical(props:Props){
       </div>
       <div className="flex flex-wrap items-center justify-between gap-1">
         <p className={muted}>제49회 {list.indexOf(subject)+1}교시 · 90분 · 논문형</p>
-        {props.onSubjectCards&&<button className="text-sm font-black text-[var(--accent)]" type="button" onClick={()=>props.onSubjectCards?.(subject)}>용어 카드 보기 →</button>}
+        {mode==='계산 연습'&&<button className="text-sm font-black text-[var(--accent)]" type="button" onClick={()=>props.onSubjectCards?.(subject)}>용어 카드 보기 →</button>}
       </div>
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="연습 방법">
         {['목차·약술','계산 연습'].map(m=><button key={m} className={button(m===mode)} type="button" aria-pressed={mode===m} onClick={()=>setMode(m)}>{m}</button>)}

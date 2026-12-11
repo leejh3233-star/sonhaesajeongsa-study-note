@@ -72,7 +72,7 @@ if(!which){
  const {MUST_KNOW_ITEMS}=await import('../src/MustKnow')
  const {NUMBER_BLANKS}=await import('../src/BlankQuiz')
  const {TOPICS}=await import('../src/Second')
- const {lessons}=await import('../src/Practical')
+ const {lessons,practiceTopics}=await import('../src/Practical')
  const {update,kday}=await import('../src/lib/review')
  const {dictionary}=await import('../src/lib/glossary')
  const q=papers.filter(p=>p.track===TRACK)
@@ -83,6 +83,14 @@ if(!which){
  for(const f of MUST_KNOW_ITEMS)assert(eligible(f.subject)||f.subject==='2차 공통'&&TRACK==='신체')
  for(const b of NUMBER_BLANKS){
   assert.equal(new Set(b.options).size,4);assert(b.options.includes(b.answer));assert(MUST_KNOW_ITEMS.some(f=>f.key===b.itemKey))
+ }
+ if(TRACK!=='공통')for(const subject of SUBJECTS){
+  const topics=TRACK==='신체'?TOPICS.filter(t=>t.subject===subject):practiceTopics(subject)
+  const expected=writing.filter(t=>t.subject===subject)
+  assert.equal(topics.length,12,subject)
+  assert.equal(new Set(topics.map(t=>t.id)).size,12,subject)
+  assert.deepEqual(topics.map(({title,prompt,points})=>({title,prompt,points})),
+   expected.map(({title,prompt,parts})=>({title,prompt,points:parts.map(([heading,,sentence])=>({heading,sentence}))})),subject)
  }
  const n=TOPICS.filter(t=>eligible(t.subject)).length+SUBJECTS.reduce((s,subject)=>s+(lessons[subject]?.length||0),0)
  const got=[TERMS.length,MUST_KNOW_ITEMS.length,q.length,n,NUMBER_BLANKS.length]

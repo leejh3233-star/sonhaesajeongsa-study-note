@@ -13,6 +13,7 @@ import {
 } from "./persist";
 import { splitModelAnswer } from "./lib/text";
 import writing from "./writing.json";
+import { PracticeTopics, showEssay } from "./components/PracticeTopics";
 
 // 신체 2차 전용. 시간표는 제49회 기준이며 선발 예정 인원은 매년 공고를 따른다.
 export type SecondSubject = "의학이론" | "책임·근재" | "제3보험" | "자동차보험";
@@ -724,10 +725,7 @@ export function Second({
   const meta = SUBJECT_META.find((s) => s.id === subject) ?? SUBJECT_META[0]!;
   const subjectTopics = TOPICS.filter((t) => t.subject === subject);
   const subjectTerms = terms.filter((t) => t.subject === subject);
-  const knowTerms = subjectTerms.filter((t) => t.status === "know").length;
-  const knowTopics = subjectTopics.filter(
-    (t) => statusByKey.get(`s2-${t.id}`) === "know",
-  ).length;
+  const essaySection = useRef<HTMLElement>(null);
   const essayTopic =
     TOPICS.find((t) => t.id === essayTopicId) ?? TOPICS[0]!;
 
@@ -863,115 +861,22 @@ export function Second({
         ))}
       </div>
 
-      <div className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
-        <h3 className="text-lg font-black" style={{ color: meta.color }}>
-          {meta.full}
-        </h3>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{meta.bone}</p>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-center text-sm">
-          <div className="rounded-xl bg-[var(--surface2)] px-2 py-3">
-            <p className="text-xs font-bold text-[var(--dim)]">핵심 목차 주제</p>
-            <p className="mt-0.5 font-black">{knowTopics} / {subjectTopics.length}개 외움</p>
-          </div>
-          <div className="rounded-xl bg-[var(--surface2)] px-2 py-3">
-            <p className="text-xs font-bold text-[var(--dim)]">과목 용어</p>
-            <p className="mt-0.5 font-black">{knowTerms} / {subjectTerms.length}개 외움</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => onSubjectCards(subject)}
-          className="mt-3 w-full rounded-2xl py-3 font-black text-white"
-          style={{ background: meta.color }}
-        >
-          🃏 {meta.label} 용어 카드로 외우기 ({subjectTerms.length}개)
-        </button>
-        <p className="mt-2 text-sm text-[var(--dim)]">
-          용어는 퀴즈·빈칸·게임에도 같은 과목으로 나와요. 아래 주제를 눌러
-          핵심 목차를 펼치고, 외웠으면 표시해 두세요.
-        </p>
-      </div>
-
-      {/* 핵심 목차 주제 */}
-      <h3 className="mt-5 text-lg font-black">📌 {meta.label} 핵심 목차 {subjectTopics.length}주제</h3>
-      <div className="mt-2 space-y-2">
-        {subjectTopics.map((t, i) => {
-          const status = statusByKey.get(`s2-${t.id}`);
-          const open = openTopic === t.id;
-          return (
-            <div key={t.id} className="rounded-[var(--radius)] bg-[var(--surface)] shadow-sm">
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpenTopic(open ? "" : t.id)}
-                className="flex w-full items-center gap-2 px-4 py-3.5 text-left"
-              >
-                <span
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black text-white"
-                  style={{ background: status === "know" ? "var(--mint)" : meta.color }}
-                >
-                  {status === "know" ? "✓" : i + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-black">{t.title}</span>
-                  <span className="block truncate text-sm text-[var(--dim)]">{t.prompt}</span>
-                </span>
-                <span aria-hidden className="shrink-0 font-black text-[var(--dim)]">
-                  {open ? "▲" : "▼"}
-                </span>
-              </button>
-              {open && (
-                <div className="px-4 pb-4">
-                  <p className="rounded-xl bg-[var(--surface2)] px-3.5 py-3 font-bold leading-relaxed">
-                    {t.prompt}
-                  </p>
-                  <ol className="mt-3 list-decimal space-y-1.5 pl-5 leading-relaxed">
-                    {t.points.map((point) => (
-                      <li key={point.heading}><b>{point.heading}</b><p>{point.sentence}</p></li>
-                    ))}
-                  </ol>
-                  <p className="mt-3 rounded-xl px-3.5 py-3 text-sm font-bold leading-relaxed" style={{ background: "color-mix(in srgb, var(--amber) 18%, transparent)" }}>
-                    ⚠️ 함정 · {t.trap}
-                  </p>
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => mark.mutate({ key: `s2-${t.id}`, status: "learning" })}
-                      className="rounded-2xl py-2.5 text-sm font-black text-[#5c3d00]"
-                      style={{ background: "var(--amber)" }}
-                    >
-                      헷갈려요
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => mark.mutate({ key: `s2-${t.id}`, status: "know" })}
-                      className="rounded-2xl py-2.5 text-sm font-black text-white"
-                      style={{ background: "var(--mint)" }}
-                    >
-                      외웠어요
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEssayTopicId(t.id);
-                        onNotice(`약술 연습 주제를 바꿨어요 · ${t.title}`);
-                      }}
-                      className="rounded-2xl bg-[var(--accent)] py-2.5 text-sm font-black text-[var(--on-accent)]"
-                    >
-                      ✍️ 이 주제로 쓰기
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <PracticeTopics
+        label={meta.label} full={meta.full} guide={meta.bone} color={meta.color}
+        topics={subjectTopics} subjectTerms={subjectTerms} statusByKey={statusByKey}
+        openTopic={openTopic} onToggle={setOpenTopic}
+        onCards={() => onSubjectCards(subject)}
+        onMark={(key, status) => mark.mutate({ key, status })}
+        onWrite={topic => {
+          if (topic) setEssayTopicId(topic.id);
+          showEssay(essaySection.current);
+        }}
+      />
 
       <Calculators />
 
       {/* 약술 연습 */}
-      <section aria-label="2차 약술 연습" className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
+      <section ref={essaySection} tabIndex={-1} aria-label="2차 약술 연습" className="scroll-mt-3 mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
         <h3 className="text-lg font-black">✍️ 약술 쓰기 연습 + AI 첨삭</h3>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
           목차부터 잡고, 시간을 재고 써 보세요. 첨삭하면 추정 점수(10점

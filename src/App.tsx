@@ -559,7 +559,7 @@ function AppInner() {
                 })
               }
               onGoTab={(next) => switchTab(next, "top")}
-            />:TRACK!=="공통"?<Practical active={tab==="second"} onNotice={setNotice} onSubjectCards={subject=>launchCards({subject:subject as Subject,group:"all",randomCount:0,weakOnly:false})}/>:null}
+            />:TRACK!=="공통"?<Practical terms={terms} active={tab==="second"} onNotice={setNotice} onSubjectCards={subject=>launchCards({subject:subject as Subject,group:"all",randomCount:0,weakOnly:false})}/>:null}
           </div>
         )}
         {visited.has("exam") && (
