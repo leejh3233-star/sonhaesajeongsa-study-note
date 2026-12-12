@@ -1,11 +1,21 @@
 import { AuthClient, type Session } from '@supabase/auth-js'
 import {serverURL,publishable} from './cloudConfig'
 import {collectSync,mergeSync} from './deviceRecords'
+import {forwardAddress,parseLink,readReturnLink,type MailKind} from './passwordLinks'
+export type {MailKind} from './passwordLinks'
 
 const authKey='sonhae:study221-auth'
 const bound='sonhae:study221-owner'
 const enabled='sonhae:study221-linked'
 const pending='sonhae:study221-pending'
+const requested='sonhae:study221-requested'
+const emailLimit='sonhae:study221-mail-limit'
+const mailKind='sonhae:study221-mail-kind'
+const recovery='sonhae:study221-recovery'
+export function mailLimitAt(){
+  const at=Number(localStorage.getItem(emailLimit))
+  return at>0&&at<=Date.now()&&Date.now()-at<3600000?at:0
+}
 // 이전 미리보기에서 쓴 연결 상태는 새 계정의 인증이나 전송에 이용하지 않는다.
 // 기기 안의 학습 기록과 다른 앱의 저장소는 건드리지 않는다.
 export function clearPreviousLink(){
@@ -30,107 +40,244 @@ async function current(){
   return check(data.session)
 }
 export function pendingEmail(){return localStorage.getItem(pending)||''}
+export function requestedAt(){return Number(localStorage.getItem(requested))||0}
+export function waitSeconds(at:number){
+  return at>0&&at<=Date.now()?Math.max(0,60-Math.floor((Date.now()-at)/1000)):0
+}
 export function syncedAt(){return Number(localStorage.getItem(lastUpdate)||0)}
 export function linked(){return localStorage.getItem(enabled)}
-export function clearPending(){localStorage.removeItem(pending)}
+export function pendingKind():MailKind{
+  const kind=localStorage.getItem(mailKind)
+  return kind==='signup'||kind==='recovery'?kind:'otp'
+}
+const verifier=authKey+'-code-verifier'
+// SDK 2.120은 최신 PKCE 값과 flow ID별 값을 함께 보관한다. 취소·완료한 요청을 재사용하지 않는다.
+function clearVerifiers(){
+  for(let i=localStorage.length-1;i>=0;i--){
+    const key=localStorage.key(i)
+    if(key&&(key===verifier||key===authKey+'-flows-code-verifier'||
+      key.startsWith(authKey+'-flow-')&&key.endsWith('-code-verifier')))localStorage.removeItem(key)
+  }
+}
+export function clearPending(){
+  if(!linked()&&localStorage.getItem(recovery)){
+    localStorage.removeItem(authKey)
+    localStorage.removeItem(authKey+'-user')
+  }
+  for(const key of [recovery,mailKind,pending,requested])localStorage.removeItem(key)
+  clearVerifiers()
+}
+type Recovery={id:string;email:string;expires:number}
+function resetSession():Recovery|null{
+  if(linked()||pendingKind()!=='recovery'||!pendingEmail()||!localStorage.getItem(authKey))return null
+  try{
+    const value:Recovery=JSON.parse(localStorage.getItem(recovery)||'null')
+    return value?.id&&value.email===pendingEmail()&&value.expires>Date.now()?value:null
+  }catch{return null}
+}
+export function recoveryEmail(){return resetSession()?.email||''}
+
+// 같은 브라우저에서 다른 탭이 로그인·재요청·취소하는 동안 이전 응답으로 상태를 바꾸지 않는다.
+const authState=()=>JSON.stringify([linked(),pendingEmail(),pendingKind(),requestedAt(),localStorage.getItem(recovery)])
+function authStep<T>(run:(unchanged:()=>boolean)=>Promise<T>):Promise<T>{
+  const before=authState()
+  const unchanged=()=>before===authState()
+  const execute=()=>{
+    if(!unchanged())throw Error('changed_request')
+    return run(unchanged)
+  }
+  return navigator.locks?navigator.locks.request('sonhae:study221-login',execute):execute()
+}
 export async function openAccount(){
   if(!linked())return null
   const who=await current()
-  if(who.user.id!==linked())throw Error('account')
+  stillLinked(who.user.id)
   return who.user.email!
 }
-export async function requestMail(email:string){
-  const {error}=await client().signInWithOtp({email:normal(email),options:{emailRedirectTo:location.origin+'/'}})
-  if(error)throw error
-  localStorage.setItem(pending,normal(email))
-}
-async function enable(session:Session|null,email:string){
-  // SDK가 저장한 세션이라도 요청한 이메일과 이 기기의 기존 소유자를 먼저 대조한다.
-  if(!session?.user.email||normal(session.user.email)!==normal(email)){
-    if(session)await client().signOut({scope:'local'}).catch(()=>{})
-    throw Error('account')
-  }
-  const user=session.user
-  const owner=localStorage.getItem(bound)
-  if(owner&&owner!==user.id){
-    await client().signOut({scope:'local'})
-    throw Error('different')
-  }
-  localStorage.setItem(bound,user.id)
-  localStorage.setItem(enabled,user.id)
-  clearPending()
-  return user.email!
-}
-// 초기 기본 설정으로 보낸 메일의 반환 주소도 복구할 수 있게 한다.
-// 붙여 넣은 주소는 열지 않는다. 교환에는 원래 브라우저의 PKCE 검증값이 필요하다.
-type ReturnCode={code:string;flowId?:string}
-function returnCode(url:URL):ReturnCode{
-  if((url.origin!==location.origin&&url.origin!=='http://localhost:3000')||
-    url.pathname!=='/'||url.username||url.password)throw Error('link')
-  const query=url.searchParams,fragment=new URLSearchParams(url.hash.slice(1))
-  for(const params of [query,fragment]){
-    if(params.has('error')||params.has('error_code')){
-      throw Error(params.get('error_code')==='otp_expired'?'expired':'redirect_failed')
-    }
-  }
-  const code=query.get('code'),flowId=query.get('sb_flow_id')??undefined
-  if(!code||!/^[a-zA-Z0-9_-]{22,256}$/.test(code)||query.getAll('code').length!==1||
-    (flowId!==undefined&&(!/^[a-zA-Z0-9_-]{8,64}$/.test(flowId)||query.getAll('sb_flow_id').length!==1)))throw Error('link')
-  return {code,flowId}
-}
-async function exchange({code,flowId}:ReturnCode,email:string){
-  const {data,error}=await client().exchangeCodeForSession(code,flowId?{flowId}:undefined)
-  if(error)throw error
-  return enable(data.session,email)
-}
-export async function viaCode(input:string){
-  const email=pendingEmail(),token=input.trim()
-  if(!email)throw Error('expired')
-  if(/^\d{4,12}$/.test(token)){
-    const {data,error}=await client().verifyOtp({type:'email',token,email})
-    if(error)throw error
-    return enable(data.session,email)
-  }
-  let link:URL
-  try{link=new URL(token)}catch{throw Error('link')}
-  if(link.origin!==serverURL)return exchange(returnCode(link),email)
-  if(link.username||link.password||link.pathname!=='/auth/v1/verify'||
-    !['signup','magiclink','email'].includes(link.searchParams.get('type')||''))throw Error('link')
-  const hash=link.searchParams.get('token')
-  if(!hash||!/^[A-Za-z0-9_-]{24,256}$/.test(hash)||link.searchParams.getAll('token').length!==1)throw Error('link')
-  const {data,error}=await client().verifyOtp({type:'email',token_hash:hash})
-  if(error)throw error
-  return enable(data.session,email)
-}
 
-export async function viaRedirect(){
-  const url=new URL(location.href),fragment=new URLSearchParams(url.hash.slice(1))
-  const hasError=(params:URLSearchParams)=>params.has('error')||params.has('error_code')
-  if(!url.searchParams.has('code')&&!hasError(url.searchParams)&&!hasError(fragment))return null
-  const clean=new URL(url)
-  for(const key of ['code','sb_flow_id','error','error_code','error_description','error_uri'])clean.searchParams.delete(key)
-  if(hasError(fragment))clean.hash=''
-  history.replaceState(history.state,'',clean)
-  const auth=returnCode(url)
-  const email=pendingEmail()
-  if(!email){
-    // 메일 앱이 별도 브라우저를 열었을 때는 코드를 쓰지 않고 처음 요청한 창으로 돌려보낸다.
-    const forward=new URL('/',location.origin)
-    forward.searchParams.set('code',auth.code)
-    if(auth.flowId)forward.searchParams.set('sb_flow_id',auth.flowId)
-    return {kind:'forward' as const,address:forward.href}
-  }
-  return {kind:'connected' as const,email:await exchange(auth,email)}
+function validatePassword(password:string){
+  if(Array.from(password).length<8)throw Error('weak_password')
 }
-export async function disconnect(){
-  localStorage.removeItem(enabled)
-  clearPending()
+function checkOwner(id:string){
+  const owner=localStorage.getItem(bound)
+  if(owner&&owner!==id)throw Error('different')
+}
+async function signOutLocal(){
   try{await client().signOut({scope:'local'})}
   finally{
-    for(const name of [authKey,authKey+'-code-verifier',authKey+'-user'])localStorage.removeItem(name)
+    for(const name of [authKey,authKey+'-user'])localStorage.removeItem(name)
+    clearVerifiers()
     instance?.stopAutoRefresh()
     instance=undefined
   }
+}
+function enable(id:string,email:string){
+  localStorage.setItem(bound,id)
+  localStorage.setItem(enabled,id)
+  localStorage.removeItem(emailLimit)
+  clearPending()
+  return email
+}
+type Confirmation={kind:'connected'|'recovery';email:string}
+async function accept(session:Session|null,email:string,kind:MailKind,unchanged:()=>boolean):Promise<Confirmation>{
+  // SDK는 인증 성공 시 세션을 먼저 저장한다. 계정 확인 및 비밀번호 저장 전에는 linked를 쓰지 않는다.
+  try{
+    if(!unchanged()||linked())throw Error('changed_request')
+    const {user,expires_at,expires_in}=check(session,email)
+    if(!user.id)throw Error('account')
+    checkOwner(user.id)
+    if(kind==='recovery'){
+      if(pendingKind()!=='recovery'||pendingEmail()!==email)throw Error('changed_request')
+      const expires=expires_at?expires_at*1000:Date.now()+expires_in*1000
+      if(!Number.isFinite(expires)||expires<=Date.now())throw Error('expired')
+      clearVerifiers()
+      localStorage.setItem(recovery,JSON.stringify({id:user.id,email,expires}))
+      return {kind:'recovery',email}
+    }
+    return {kind:'connected',email:enable(user.id,user.email!)}
+  }catch(error){
+    if(session&&!linked())await signOutLocal().catch(()=>{})
+    throw error
+  }
+}
+export function loginPassword(email:string,password:string){
+  return authStep(async unchanged=>{
+    if(linked()||pendingEmail())throw Error('changed_request')
+    if(!navigator.onLine)throw Error('offline')
+    const mail=normal(email)
+    if(!mail||!password)throw Error('invalid_credentials')
+    const {data,error}=await client().signInWithPassword({email:mail,password})
+    if(error)throw error
+    return (await accept(data.session,mail,'otp',unchanged)).email
+  })
+}
+
+async function deliver(email:string,kind:MailKind,password?:string){
+  const redirectTo=location.origin+'/'
+  const options={emailRedirectTo:redirectTo}
+  if(kind==='signup'&&password!==undefined){
+    const {data,error}=await client().signUp({email,password,options})
+    return {session:data.session,error}
+  }
+  const {error}=kind==='signup'?await client().resend({type:'signup',email,options})
+    :kind==='recovery'?await client().resetPasswordForEmail(email,{redirectTo})
+    :await client().signInWithOtp({email,options})
+  return {session:null,error}
+}
+function sendMail(email:string,kind:MailKind,mode:'new'|'resend'|'otp',password?:string){
+  return authStep(async unchanged=>{
+    const mail=normal(email),previous=pendingEmail()
+    if(!mail)throw Error('email_address_invalid')
+    if(linked()||recoveryEmail()||(previous&&(previous!==mail||pendingKind()!==kind))||
+      (mode==='new'&&previous)||(mode==='resend'&&!previous))throw Error('changed_request')
+    if(password!==undefined)validatePassword(password)
+    if(waitSeconds(mailLimitAt()))throw Error('over_email_send_rate_limit')
+    if(previous&&waitSeconds(requestedAt()))throw Error('too_soon')
+    if(!navigator.onLine)throw Error('offline')
+    const saved=previous&&localStorage.getItem(verifier)
+    const {session,error}=await deliver(mail,kind,password)
+    if(error){
+      if(saved&&unchanged())localStorage.setItem(verifier,saved)
+      if(error.code==='over_email_send_rate_limit')localStorage.setItem(emailLimit,String(Date.now()))
+      else if((error.status??0)>=500)throw Error('mail_service_error')
+      throw error
+    }
+    if(session)return (await accept(session,mail,kind,unchanged)).email
+    if(!unchanged())throw Error('changed_request')
+    localStorage.removeItem(emailLimit)
+    localStorage.removeItem(recovery)
+    localStorage.setItem(mailKind,kind)
+    localStorage.setItem(requested,String(Date.now()))
+    localStorage.setItem(pending,mail)
+    return null
+  })
+}
+export async function requestMail(email:string){await sendMail(email,'otp','otp')}
+export function signupPassword(email:string,password:string){return sendMail(email,'signup','new',password)}
+export async function requestReset(email:string){await sendMail(email,'recovery','new')}
+export async function resendMail(email:string,initial?:'signup'){
+  await sendMail(email,initial??pendingKind(),initial?'new':'resend')
+}
+
+async function verifyLink(auth:ReturnType<typeof parseLink>,email:string,kind:MailKind,unchanged:()=>boolean){
+  if(auth.type&&((auth.type==='recovery')!==(kind==='recovery')||
+    (kind==='signup'&&auth.type==='magiclink')))throw Error('link')
+  if('hash' in auth){
+    const type=kind==='recovery'?'recovery':'email'
+    const {data,error}=await client().verifyOtp({type,token_hash:auth.hash})
+    if(error)throw error
+    return accept(data.session,email,kind,unchanged)
+  }
+  // 새 메일을 발송한 뒤 과거 flow ID에 해당하는 검증값을 대신 쓰지 않는다.
+  if(auth.flowId&&localStorage.getItem(authKey+'-flow-'+auth.flowId+'-code-verifier')!==localStorage.getItem(verifier))
+    throw Error('pkce_code_verifier_not_found')
+  const {data,error}=await client().exchangeCodeForSession(auth.code,auth.flowId?{flowId:auth.flowId}:undefined)
+  if(error)throw error
+  const reset='redirectType' in data&&data.redirectType==='recovery'
+  return accept(data.session,email,reset?'recovery':kind,unchanged)
+}
+
+function confirm(email:string,unchanged:()=>boolean){
+  if(!email||linked()||pendingEmail()!==email||recoveryEmail())throw Error('changed_request')
+  if(!navigator.onLine)throw Error('offline')
+  if(!unchanged())throw Error('changed_request')
+  return pendingKind()
+}
+export function viaCode(input:string,expected:string){
+  return authStep(async unchanged=>{
+    const kind=confirm(expected,unchanged),token=input.trim()
+    if(/^\d{4,12}$/.test(token)){
+      const type=kind==='recovery'?'recovery':'email'
+      const {data,error}=await client().verifyOtp({type,token,email:expected})
+      if(error)throw error
+      return accept(data.session,expected,kind,unchanged)
+    }
+    let link:URL
+    try{link=new URL(token)}catch{throw Error('link')}
+    return verifyLink(parseLink(link),expected,kind,unchanged)
+  })
+}
+export async function viaRedirect(){
+  const auth=readReturnLink()
+  if(!auth)return null
+  const email=pendingEmail()
+  // 다른 브라우저에서는 코드를 사용하지 않고, 원래 요청한 창으로 넘길 값만 만든다.
+  if(!email)return {kind:'forward' as const,address:forwardAddress(auth)}
+  return authStep(async unchanged=>verifyLink(auth,email,confirm(email,unchanged),unchanged))
+}
+
+export function savePassword(password:string){
+  return authStep(async unchanged=>{
+    const reset=resetSession(),id=reset?.id||linked()
+    if(!id)throw Error('expired')
+    validatePassword(password)
+    if(!navigator.onLine)throw Error('offline')
+    const session=await current()
+    const email=normal(session.user.email!)
+    if(!unchanged()||session.user.id!==id||(reset&&reset.email!==email))throw Error('account')
+    if(reset)checkOwner(id)
+    else stillLinked(id)
+    const {data,error}=await client().updateUser({password})
+    if(error)throw error
+    if(!unchanged()||data.user?.id!==id||!data.user.email||normal(data.user.email)!==email)throw Error('account')
+    if(!reset){stillLinked(id);return data.user.email}
+    checkOwner(id)
+    return enable(id,data.user.email)
+  })
+}
+export function cancelReset(){
+  return authStep(async()=>{
+    if(linked()||pendingKind()!=='recovery')throw Error('changed_request')
+    try{if(localStorage.getItem(recovery))await signOutLocal()}
+    finally{clearPending()}
+  })
+}
+export function disconnect(){
+  return authStep(async()=>{
+    localStorage.removeItem(enabled)
+    try{await signOutLocal()}
+    finally{clearPending()}
+  })
 }
 
 // 기준본은 답안과 별도로 보관해 localStorage의 진도 저장 공간을 줄이지 않는다.
@@ -150,13 +297,15 @@ function baseline(id:string,value?:Base){
     }
   })
 }
-type Decision={revision:number;side:'local'|'server'}
-export type Result={reload:boolean;conflicts:number;revision:number}
+type Decision={revision:number;side:'local'|'server';snapshot:string}
+export type Conflict={reload:boolean;conflicts:number;revision:number;groups:Map<string,number>;snapshot:string}
+type Result=Conflict|{reload:boolean;uploaded:boolean;received:boolean}
 const progress=(body:string)=>JSON.stringify(JSON.parse(body).records.filter((r:unknown[])=>r[1]!=='store:study-time'))
 function stillLinked(id:string){
   if(linked()!==id||localStorage.getItem(bound)!==id)throw Error('account')
 }
 async function sync(decision?:Decision):Promise<Result>{
+  if(!navigator.onLine)throw Error('offline')
   const session=await current()
   const id=session.user.id
   stillLinked(id)
@@ -186,14 +335,17 @@ async function sync(decision?:Decision):Promise<Result>{
   stillLinked(id)
   window.dispatchEvent(new Event('study-clock-flush'))
   const before=collectSync()
-  let reload=false
+  // 선택 직전 다른 탭에서 바뀐 답안에는 이전의 일괄 선택을 적용하지 않는다.
+  if(decision&&progress(before)!==decision.snapshot)throw Error('changed')
+  let reload=false,received=false
   if(remote&&base?.revision!==rev){
-    const {changed,conflicts}=mergeSync(remote.body,base?.body??null,decision?.side==='server')
+    const {changed,conflicts,groups}=mergeSync(remote.body,base?.body??null,decision?.side==='server')
     if(changed){
+      received=true
       window.dispatchEvent(new Event('study-clock-reload'))
       reload=progress(collectSync())!==progress(before)
     }
-    if(conflicts&&!decision)return {reload,conflicts,revision:rev}
+    if(conflicts&&!decision)return {reload,conflicts,revision:rev,groups,snapshot:progress(collectSync())}
   }
   const body=collectSync()
   let revision=rev
@@ -207,7 +359,7 @@ async function sync(decision?:Decision):Promise<Result>{
   if(base?.revision!==revision)await baseline(id,{body,revision})
   stillLinked(id)
   localStorage.setItem(lastUpdate,String(Date.now()))
-  return {reload,conflicts:0,revision}
+  return {reload,received,uploaded:revision>rev}
 }
 export function synchronize(decision?:Decision){
   const run=()=>sync(decision)

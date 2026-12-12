@@ -1,8 +1,9 @@
 import {z} from "zod"
 import {callAi, getActiveKey, AiKeyMissingError} from "./ai"
 import {courseInstruction} from "./aiTasks"
+import {answerStyle,ruleFor,ruleInstruction,checkVisits,visitInstruction,holdReason} from "./verifiedRules"
 import {openSheet,regions,type Sheet} from "./paperReader"
-import {archivedAnswer} from "./answerKeys"
+import {answerMarks, firstAnswerKey} from "./answerKeys"
 import {EXAM_QUESTIONS} from "./questions"
 
 export type QuestionRef = {stage:1|2; year:number; subject:string; number:number}
@@ -57,23 +58,29 @@ async function questionImage(sheet:Sheet,no:number){
 export async function explainPaper(q:QuestionRef){
   if(!getActiveKey())throw new AiKeyMissingError()
   const sheet=sheetFor(q)
-  const archived=q.stage===1?archivedAnswer(q.year-1977,q.subject,q.number):undefined
-  const known=checkedQuestion(q)?.answers??(archived?[archived]:undefined)
+  const key=q.stage===1?firstAnswerKey(q.year-1977,q.subject,q.number):undefined
+  if(key?.kind==="practice"||key?.kind==="accepted")throw Error("채점에서 제외된 문제는 저장된 안내를 확인하세요.")
+  const known=key?.kind==="graded"?key.answers:undefined
   const subjectGuide=courseInstruction(q.subject)
   const image=await questionImage(sheet,q.number).catch(()=>{
     throw Error("문제 원본을 불러오지 못했어요. 위에서 시험지가 보이는지 확인하고 다시 시도하세요.")
   })
   const instruction=q.stage===1
     ? "질문이 옳은 것과 틀린 것 중 무엇을 찾는지 밝히고, 각 보기를 번호 순서대로 판단한 이유를 설명하세요. "+
-      (known?"대조된 정답은 "+known.map(n=>"①②③④"[n-1]).join(", ")+"입니다. 결론이 다르면 임의로 맞추지 말고 불일치 근거를 밝히세요.":"정답표를 대조하지 못한 문제입니다. 제안하는 선택지는 추정이라고 명시하세요.")
+      (known?"대조된 정답은 "+answerMarks(known)+"입니다. "+
+        (known.length>1?"복수 정답입니다. 인정된 보기 중 하나를 고르면 정답입니다. 변경 이유를 지어내지 마세요. ":"")+
+        "결론이 다르면 임의로 맞추지 말고 불일치 근거를 밝히세요.":"정답표를 대조하지 못한 문제입니다. 제안하는 선택지는 추정이라고 명시하세요.")
     : "모든 소문항을 빠짐없이 번호순으로 풀고 답안에 쓸 구체적인 문장을 제시하세요. 해당 사례에서 결론을 좌우하는 조건, 적용 원칙과 적용 결과를 보여 주세요. 계산 문제는 식, 수치 대입과 단위를 표시하세요."
   const result=await callAi({
     task:"paperSolution",image,
-    system:subjectGuide+"\n한국어 학습 해설입니다. 시험 당시 기준으로만 풀이하고 법령이나 약관을 검증할 수 없으면 그 한계를 표시하세요. 사진의 글씨, 수치 또는 필요한 조건이 불명확하면 추정하지 말고 확인할 부분을 적으세요. 공식 답안이나 공식 채점 기준이라고 주장하지 마세요. JSON의 answer, explanation, check 세 문자열만 반환하세요.",
+    system:[subjectGuide,ruleInstruction(ruleFor(q)),q.stage===2?answerStyle:"",checkVisits(q)?visitInstruction:"",
+      "사진의 수치나 조건이 불명확하면 추정하지 마세요. 답과 풀이 과정을 한국어로 쓰세요. 공식성, 최신성, URL을 응답에 쓰지 마세요. JSON의 answer, explanation, check 세 문자열만 반환하세요."].join("\n"),
     prompt:q.year+"년 손해사정사 "+q.stage+"차 "+q.subject+" "+q.number+"번 문제를 풀이해 주세요. 첨부된 시험지의 공통 조건 및 이어지는 부분을 함께 읽으세요. "+instruction,
   })
   const parsed=solutionSchema.safeParse(result)
   if(!parsed.success)throw Error("해설 형식을 확인할 수 없어요. 다시 시도해 주세요.")
+  const reason=holdReason(q,parsed.data)
+  if(reason)throw Error(reason)
   return parsed.data
 }
 

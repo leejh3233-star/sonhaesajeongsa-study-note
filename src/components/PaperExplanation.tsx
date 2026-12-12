@@ -1,10 +1,18 @@
 import {useIsMutating,useMutation,useQuery,useQueryClient} from "@tanstack/react-query"
 import {checkedQuestion,explainPaper,localExplanation,sheetFor,type QuestionRef,type Solution} from "../lib/paperExplanation"
 import {getCachedBreakdown} from "../lib/store"
+import {firstAnswerKey} from "../lib/answerKeys"
+import {AnswerText} from "./AnswerText"
+import {RuleNote} from "./RuleNote"
+import {ruleFor,reviewDate,holdReason,checkVisits,visitAnswer} from "../lib/verifiedRules"
 
 type Saved={result:Solution;temporary?:boolean}
 export function PaperExplanation(props:QuestionRef){
-  const id=[props.stage,props.year,props.subject,props.number,sheetFor(props)?.sha].join("-")
+  const base=[props.stage,props.year,props.subject,props.number,sheetFor(props)?.sha].join("-")
+  // 제37~45회에서 정답 대조 전 만들어 둔 추정 풀이를 새 정답표와 함께 보여 주지 않는다.
+  const key=props.stage===1&&props.year<=2022?firstAnswerKey(props.year-1977,props.subject,props.number):undefined
+  const oldId=key?.kind==="graded"?base+"-key-"+key.answers.join(""):base
+  const id=ruleFor(props)?oldId+"-review-"+reviewDate:oldId
   return <Explanation key={id} id={id} q={props}/>
 }
 
@@ -16,6 +24,7 @@ function Explanation({id,q}:{id:string;q:QuestionRef}){
     queryFn:async()=>{
       const stored=await localExplanation(id).catch(()=>null)
       if(stored)return {result:stored}
+      if(ruleFor(q))return null
       const question=checkedQuestion(q)
       const existing=question&&getCachedBreakdown(question.id)
       if(!existing)return null
@@ -36,20 +45,25 @@ function Explanation({id,q}:{id:string;q:QuestionRef}){
     },
     onSuccess:data=>client.setQueryData(queryKey,data)
   })
-  const solution=saved.data?.result
+  const result=saved.data?.result
+  const held=result&&holdReason(q,result)
+  const solution=held?undefined:result
   return <section aria-label="문항별 AI 해설" className="mt-4 space-y-2 border-t border-[var(--border)] pt-3 [overflow-wrap:anywhere]">
+    <RuleNote note={ruleFor(q)}/>
+    {held&&<p role="status">{held}</p>}
     {solution&&<div className="space-y-3">
-      <h4 className="font-black text-[var(--accent)]">{q.stage===1?"AI 참고 풀이":"AI 예시 답안"}</h4>
-      <p className="whitespace-pre-wrap">{solution.answer}</p>
-      <b className="block">해설</b>
-      <p className="whitespace-pre-wrap">{solution.explanation}</p>
-      <b className="block">다시 확인할 점</b>
-      <p className="whitespace-pre-wrap">{solution.check}</p>
+      <h4 className="font-black text-[var(--accent)]">{q.stage===1?"AI 참고 풀이":"AI 예시 답안"} · {q.year}년 기출</h4>
+      {checkVisits(q)&&<p className="text-sm">급여·비급여 지급액 4개와 합계를 앱 계산식과 대조했어요. AI의 설명은 별도 검토가 필요해요.</p>}
+      <div className="rounded-xl bg-[var(--surface2)] p-3"><AnswerText text={checkVisits(q)?visitAnswer:solution.answer}/></div>
+      <h4 className="font-black text-[var(--accent)]">해설</h4>
+      <AnswerText text={solution.explanation}/>
+      <h4 className="font-black text-[var(--accent)]">다시 확인할 점</h4>
+      <AnswerText text={solution.check}/>
       <p className="text-sm text-[var(--dim)]">{saved.data?.temporary?"저장 공간이 부족해 이 화면에서만 볼 수 있어요.":"이 브라우저에 저장한 풀이예요."}</p>
     </div>}
     <div className="text-sm leading-relaxed text-[var(--dim)]">
-      {solution?"AI 풀이에는 오류가 있을 수 있어요.":"원문을 바탕으로 이 문제의 답과 풀이 과정을 설명해요."}
-      {" "}공식 해설은 제공되지 않아요. 생성할 때만 선택한 AI에 이 문항의 원본 이미지와 문제 정보를 보내요. 내 답안은 보내지 않아요. API 키가 필요하며 사용료가 발생할 수 있어요.
+      {solution?"AI 풀이 자체는 검증되지 않았어요.":"원문을 바탕으로 AI가 학습용 풀이를 만들어요."}
+      {" "}생성을 누를 때만 선택한 AI에 문제 이미지와 문항 정보, 해당하는 참고 기준을 보내요. 내 답안은 보내지 않아요. API 키가 필요하며 사용료가 발생할 수 있어요.
     </div>
     <button type="button" disabled={busy||saved.isPending} onClick={()=>generate.mutate()}
       className="min-h-11 w-full rounded-xl bg-[var(--tint)] px-3 py-3 font-bold text-[var(--accent)] disabled:opacity-60">

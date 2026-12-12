@@ -1,22 +1,108 @@
 const {chromium}=require('playwright'),path=require('path'),assert=require('node:assert/strict'),fs=require('fs'),http=require('http');
+const {createHash}=require('node:crypto')
+const previous='sonhae-note-v2-6dadac27d715b3'
+const papers='study-paper-files-v1'
+const draft='sonhae-study:v2:신체:second:draft'
+const progress='sonhae-study:v1:store:progress'
+const records={
+ [draft]:JSON.stringify('업데이트 전 작성한 가상 약술 답안'),
+ [progress]:JSON.stringify([{termKey:'cheongyak',status:'know',correct:1,wrong:0},{termKey:'auto-daein1',status:'learning',correct:0,wrong:1}])
+}
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+
+async function checkCaches(p,state){
+ const actual=await p.evaluate(async({current,papers,paperURL,records})=>{
+  const names=await caches.keys()
+  const hash=async response=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await response.arrayBuffer())),
+   byte=>byte.toString(16).padStart(2,'0')).join('')
+  const files={}
+  if(names.includes(current)){
+   const cache=await caches.open(current)
+   for(const request of await cache.keys())files[new URL(request.url).pathname]=await hash(await cache.match(request))
+  }
+  const paper=names.includes(papers)&&await (await caches.open(papers)).match(paperURL)
+  return {names,files,paper:paper&&await hash(paper),
+   preserved:Object.entries(records).every(([key,value])=>localStorage.getItem(key)===value)}
+ },state)
+ assert(!actual.names.includes(previous),'이전 앱 캐시가 남음')
+ assert(actual.names.includes(state.current),'새 서비스 워커 캐시 누락')
+ assert.deepEqual(actual.files,state.files,'새 캐시 파일과 dist의 SHA-256 불일치')
+ assert.equal(actual.paper,state.paperSha,'시험지 캐시 변경 또는 소실')
+ assert(actual.preserved,'이전 진도 또는 약술 초안 변경')
+}
+
 const run=async()=>{
- const dir='dist'
- const server=http.createServer((req,res)=>{const fname=path.join(dir,req.url==='/'?'index.html':req.url.split('?')[0]);if(!fname.startsWith(dir+'/')||!fs.existsSync(fname)||!fs.statSync(fname).isFile()){res.writeHead(404);res.end();return}
- const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.webmanifest':'application/manifest+json'}
+ const dir=path.resolve(__dirname,'../../dist')
+ const worker=fs.readFileSync(path.join(dir,'sw.js'),'utf8')
+ const current=JSON.parse(worker.match(/^const CACHE=(.+)$/m)[1])
+ const core=JSON.parse(worker.match(/^const CORE=(.+)$/m)[1])
+ assert.notEqual(current,previous,'이전 버전과 구별되는 빌드가 필요함')
+ const files=Object.fromEntries(core.map(url=>[url,digest(fs.readFileSync(path.join(dir,url==='/'?'index.html':url)))]))
+ const localPDF=path.resolve(__dirname,'../../work/sheets/2-의학이론-2026.pdf')
+ // 시험지 원본이 없는 새 체크아웃에서는 캐시 보존만 검사하는 바이트 표본을 쓴다.
+ const paper=fs.existsSync(localPDF)?fs.readFileSync(localPDF):Buffer.from('%PDF-1.4\n% QA cache fixture\n%%EOF')
+ const paperSha=digest(paper),paperURL='/api/paper?id='+paperSha
+ const state={current,papers,paperURL,paperSha,records,files}
+ let legacy=true
+ const server=http.createServer((req,res)=>{
+ res.setHeader('Cache-Control','no-store')
+ if(req.url==='/qa-setup'){res.setHeader('Content-Type','text/html');res.end('<title>QA</title>');return}
+ if(legacy&&req.url==='/sw.js'){
+  // 같은 주소에 이전 워커를 먼저 등록해 실제 업데이트 수명 주기를 거친다.
+  res.setHeader('Content-Type','text/javascript')
+  res.end(`self.addEventListener('install',e=>e.waitUntil((async()=>{
+    const cache=await caches.open(${JSON.stringify(previous)})
+    await cache.put('/index.html',new Response('이전 앱'))
+    await cache.put('/assets/previous.js',new Response('/* 이전 파일 */'))
+    await self.skipWaiting()
+   })()))
+   self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))`)
+  return
+ }
+ const fname=path.join(dir,req.url==='/'?'index.html':req.url.split('?')[0]);if(!fname.startsWith(dir+path.sep)||!fs.existsSync(fname)||!fs.statSync(fname).isFile()){res.writeHead(404);res.end();return}
+ const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.webmanifest':'application/manifest+json'}
  res.setHeader('Content-Type',mime[path.extname(fname)]||'text/plain');res.end(fs.readFileSync(fname))})
  await new Promise(done=>server.listen(0,'127.0.0.1',done))
- const b=await chromium.launch({executablePath:process.env.CHROME_BIN||'/tmp/chromium',args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']})
+ let b
  const errors=[]
- try{const ctx=await b.newContext({viewport:{width:360,height:730},isMobile:true,hasTouch:true,locale:'ko-KR'})
- const p=await ctx.newPage();p.setDefaultTimeout(4500);p.on('pageerror',e=>errors.push(e.message));
+ try{
+ const executablePath=process.env.CHROME_BIN||(fs.existsSync('/tmp/chromium')?'/tmp/chromium':undefined)
+ b=await chromium.launch({executablePath,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
+ const ctx=await b.newContext({viewport:{width:360,height:730},isMobile:true,hasTouch:true,locale:'ko-KR'})
+ const p=await ctx.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));
  const btn=name=>p.getByRole('button',{name,exact:typeof name==='string'}).first()
  const tap=async name=>{await btn(name).tap();await p.waitForTimeout(80)}
- await p.addInitScript(()=>{const prefix='sonhae-study:v1:';if(!localStorage.getItem(prefix+'store:progress'))localStorage.setItem(prefix+'store:progress',JSON.stringify([{termKey:'cheongyak',status:'know',correct:1,wrong:0},{termKey:'auto-daein1',status:'learning',correct:0,wrong:1}]))})
- await p.goto('http://127.0.0.1:'+server.address().port+'/');await btn('5문제 시작').waitFor()
- await p.evaluate(()=>navigator.serviceWorker.ready.then(r=>r.scope))
+ const home='http://127.0.0.1:'+server.address().port+'/'
+ await p.goto(home+'qa-setup')
+ // 한 번만 넣어 두고 이후 새로고침에서 손실된 값을 다시 채우지 않는다.
+ await p.evaluate(async({records,papers,paperURL,bytes})=>{
+  for(const [key,value] of Object.entries(records))localStorage.setItem(key,value)
+  const cache=await caches.open(papers)
+  await cache.put(paperURL,new Response(Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)),{headers:{'Content-Type':'application/pdf'}}))
+  await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'})
+ },{records,papers,paperURL,bytes:paper.toString('base64')})
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
- console.log('cache',await p.evaluate(async()=>{const c=await caches.open((await caches.keys())[0]);return (await c.keys()).map(r=>new URL(r.url).pathname)}))
- await ctx.setOffline(true);await p.reload();await btn('5문제 시작').waitFor();console.log('offline launch pass')
+ assert(await p.evaluate(async key=>(await caches.keys()).includes(key)&&
+  (await (await caches.open(key)).match('/index.html')).text().then(s=>s==='이전 앱'),previous))
+ legacy=false
+ await p.evaluate(async()=>{
+  window.oldController=navigator.serviceWorker.controller
+  await (await navigator.serviceWorker.ready).update()
+ })
+ await p.waitForFunction(()=>navigator.serviceWorker.controller&&navigator.serviceWorker.controller!==window.oldController&&
+  navigator.serviceWorker.controller.state==='activated')
+ await checkCaches(p,state)
+ console.log('PASS',previous,'→',current,core.length+'개 파일 및 시험지 SHA-256, 진도·초안 보존')
+ // HTTP 캐시나 로컬 서버의 응답 없이 새 화면을 처음 실행하고 다시 연다.
+ await ctx.setOffline(true)
+ await new Promise(done=>server.close(done))
+ await p.goto(home);await btn('5문제 시작').waitFor()
+ await p.reload();await btn('5문제 시작').waitFor()
+ const assets=await p.evaluate(()=>Array.from(document.querySelectorAll('script[type=module][src], link[rel=stylesheet]'),
+  el=>new URL(el.src||el.href).pathname))
+ assert(assets.some(file=>file.endsWith('.js'))&&assets.some(file=>file.endsWith('.css'))&&assets.every(file=>core.includes(file)))
+ await checkCaches(p,state)
+ console.log('PASS 오프라인 실행 및 새로고침',assets)
  const tracks=['신체','재물','차량','공통'];const names=['신체 2차','재물 2차','차량 2차','1차 공통']
  for(let i=0;i<4;i++){
  if(i){await tap(names[i]);await p.waitForFunction(name=>document.querySelector('.switcher button[aria-pressed=true]')?.textContent===name,names[i])}
@@ -35,5 +121,5 @@ const run=async()=>{
  }
  const migration=await p.evaluate(()=>['sonhae-study:v1:','sonhae-study:v2:공통:','sonhae-study:v2:신체:'].map(pre=>JSON.parse(localStorage.getItem(pre+'store:progress')).map(r=>r.termKey)))
  assert.equal(migration[0].length,2);assert(migration[1].includes('cheongyak')&&!migration[1].includes('auto-daein1'));assert(!migration[2].includes('cheongyak')&&migration[2].includes('auto-daein1'));console.log('PASS copy');assert.deepEqual(errors,[])
- }finally{await b.close();server.close()}}
+ }finally{await b?.close();if(server.listening)server.close()}}
 run().catch(e=>{console.error(e);process.exitCode=1})

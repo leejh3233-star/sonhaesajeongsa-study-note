@@ -1,4 +1,4 @@
-import {original47} from "../lib/answerKeys";
+import { answerMarks, archivedSource, archivedNotice, firstSources, original47, type FirstKey } from "../lib/answerKeys";
 import { useState } from "react";
 import { EXAM_QUESTIONS, isAllAccepted, isConceptPractice } from "../lib/questions";
 import { plainMeaning, readPassage } from "../lib/plain";
@@ -10,8 +10,8 @@ export const correctionNotes:Record<string,[string,string]>={
  "49-보험업법-14":["제85조의4에 따르면 고충처리위원을 둔 경우 고객응대직원을 위한 전담 고충처리위원을 선임하거나 위촉해야 해요. 별도 기구까지 항상 둬야 한다는 표현을 확인하세요.","https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=04&joNo=0085&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
  "49-보험업법-27":["제118조에서 매월의 업무보고서를 받는 곳은 금융위원회예요. 제출 기한은 다음 달 말일이에요.","https://www.law.go.kr/lsLawLinkInfo.do?chrClsCd=010202&lsJoLnkSeq=1000735046"],
  "49-보험업법-32":["제128조에서 금융감독원의 확인과 보험요율 산출기관 또는 독립계리업자의 검증확인서를 구분하세요.","https://law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0128&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
- "49-손해사정이론-35":["확정표 손해사정이론 열에서 ③을 확인했어요. 잔존물 관련 실무와 보험자가 대위로 취득하는 권리를 구분하세요. 공식 해설은 확인하지 못했어요.","https://certi.kidi.or.kr/"],
- "49-손해사정이론-37":["확정표 손해사정이론 열의 답은 ③이에요. 사고가 한 번 일어난 뒤에도 보장이 계속되는 계약을 떠올려 보세요(상법 제649조 제2항). 공식 해설은 확인하지 못했어요.","https://certi.kidi.or.kr/"]
+ "49-손해사정이론-35":["확정표 손해사정이론 열에서 ③을 확인했어요. 잔존물 관련 실무와 보험자가 대위로 취득하는 권리를 구분하세요. 공식 해설은 확인하지 못했어요.",firstSources(49)!.notice],
+ "49-손해사정이론-37":["확정표 손해사정이론 열의 답은 ③이에요. 사고가 한 번 일어난 뒤에도 보장이 계속되는 계약을 떠올려 보세요(상법 제649조 제2항). 공식 해설은 확인하지 못했어요.",firstSources(49)!.notice]
 }
 export function ConceptNote({ id, expanded }: { id: string; expanded?: boolean }) {
   return (
@@ -54,8 +54,7 @@ type Props = {
   subject: string;
   no: number;
   picked?: number;
-  answer?: number;
-  source?: string;
+  answer: FirstKey;
   seen: boolean;
   reviewing: boolean;
   onReveal: () => void;
@@ -64,6 +63,30 @@ type Props = {
 const labels = ["①", "②", "③", "④"];
 const subhead = "font-black text-[var(--accent)]";
 const muted = "text-sm text-[var(--dim)]";
+
+export function FirstSource({ round }: { round:number }) {
+  const official = firstSources(round);
+  if (!official) return null;
+  const url = archivedSource(round);
+  const notice = archivedNotice(round);
+  const link = subhead + " inline-block py-2 underline underline-offset-4";
+  return <div className={muted}>
+    <div className="flex flex-wrap gap-x-4">
+      <a href={official.notice} target="_blank" rel="noopener noreferrer" className={link}>제{round}회 보험개발원 확정 공지 ↗</a>
+      <a href={official.papers} target="_blank" rel="noopener noreferrer" className={link}>시험지·확정답안 자료실 ↗</a>
+    </div>
+    {url && <details>
+      <summary className="cursor-pointer py-2 font-bold">자료실이 열리지 않을 때</summary>
+      <a href={url} target="_blank" rel="noopener noreferrer" className={link}>
+        제{round}회 {round === 43 ? "보험개발원 확정답안" : "확정답안 사본"}{round === 47 && " · 확정 공지"} ↗
+      </a>
+      {round >= 39 && round <= 41 && <p>목록에서 {round+1977}년 제{round}회 1차 ZIP의 확정답안을 여세요.</p>}
+      {round === 45 && <p>사본의 첨부 파일명은 ‘가답안’이지만 PDF 내용은 보험개발원 확정답안과 같아요.</p>}
+      {notice && <div><a className={link} href={notice} target="_blank" rel="noopener noreferrer">정답 변경 공지 ↗</a></div>}
+      {round === 47 && <div>가답안 전체가 그대로 확정됐어요. <a className={link} href={original47} target="_blank" rel="noopener noreferrer">과목별 정답표 ↗</a></div>}
+    </details>}
+  </div>;
+}
 
 // 번호가 명시된 교재 항목만 연결한다. 보증보험 문제에 생명보험 표준약관은 인용하지 않는다.
 function relatedFacts(q:Question) {
@@ -136,12 +159,12 @@ function StudyNotes({ question:q }: { question:Question }) {
   </div> : null;
 }
 
-export function FirstAnswer({ year, round, subject, no, picked, answer, source, seen, reviewing, onReveal }: Props) {
+export function FirstAnswer({ year, round, subject, no, picked, answer, seen, reviewing, onReveal }: Props) {
   const [open,setOpen] = useState(false);
   const question = EXAM_QUESTIONS.find(q => q.round === round && q.subject === subject && q.no === no);
-  const practice = !!question && isConceptPractice(question.id);
-  const accepted = !!question && isAllAccepted(question.id);
-  const compare = !practice && !accepted && !!answer;
+  const practice = answer.kind === "practice";
+  const accepted = answer.kind === "accepted";
+  const answers = answer.kind === "graded" ? answer.answers : undefined;
   const negative = question?.stem.match(/옳지 않은|올바르지 않은|틀린|적절하지 않은|잘못된|해당하지 않는|거리가 (?:가장 )?먼|아닌 것|맞지 않는|옳지 아니한|볼 수 없는|제공하지 않는/);
   return <div className="mt-3 min-w-0 [overflow-wrap:anywhere]">
     <button type="button" aria-expanded={open}
@@ -157,23 +180,29 @@ export function FirstAnswer({ year, round, subject, no, picked, answer, source, 
     {open && <section aria-label="1차 답안과 해설" className="mt-2 space-y-3 rounded-xl border border-[var(--border)] p-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-black" aria-live="polite">
         <span>내 답 {picked ? labels[picked - 1] : "미응답"}</span>
-        <span className={subhead}>{practice ? "개념 연습 · 비채점" : accepted ? "전항 인정 · 채점 제외" :
-          answer ? "정답 " + labels[answer - 1] : "확정답안 미확인"}</span>
-        {compare && picked && <span className={muted}>{answer === picked ? "맞았어요" : "오답"}</span>}
+        <span className={subhead}>{practice ? "확정답안 ① · 개념 연습 · 비채점" : accepted ? "전항 인정 · 채점 제외" :
+          answers ? "정답 " + answerMarks(answers) : "확정답안 미확인"}</span>
+        {answers && picked && <span className={muted}>{answers.includes(picked) ? "맞았어요" : "오답"}</span>}
       </div>
+      {answers && answers.length > 1 && <p className={muted}>복수 정답이에요. 인정된 보기 중 하나를 골랐다면 정답으로 계산해요.</p>}
       {question ? <>
-        {compare && answer && <div className="space-y-2">
+        {answers && <div className="space-y-2">
           {negative &&
             <div className={muted}>문제의 <b>‘{negative[0]}’</b>에 주의하며 보기를 비교해 보세요.</div>}
-          <p><b className={subhead}>{labels[answer - 1]} 정답 보기</b><br/>{question.choices[answer - 1]}</p>
-          {picked && picked !== answer && <p><b>{labels[picked - 1]} 내가 고른 보기</b><br/>{question.choices[picked - 1]}</p>}
+          {answers.map(n => <p key={n}><b className={subhead}>{labels[n - 1]} 정답 보기</b><br/>{question.choices[n - 1]}</p>)}
+          {picked && !answers.includes(picked) && <p><b>{labels[picked - 1]} 내가 고른 보기</b><br/>{question.choices[picked - 1]}</p>}
         </div>}
-        <div className={muted}>정답은 제{round}회 확정답안 공개 사본과 대조했어요. 아래 풀이는 학습용이에요.</div>
+        <div className={muted}>제{round}회 보험개발원 확정답안과 대조했어요. 아래 풀이는 학습용이에요.</div>
+        <FirstSource round={round} />
         <StudyNotes question={question} />
-      </> : source && answer ? <div className={muted}>
-        {no}번 문제의 {labels[answer-1]}번 보기를 시험지에서 확인하세요.{" "}
-        <a href={source} target="_blank" rel="noopener noreferrer" className={subhead + " underline"}>제{round}회 확정답안 사본{round===47?" · 확정 공지":""} ↗</a>
-        {round===47&&<div className="mt-2">가답안 전체가 그대로 확정됐어요. <a className={subhead+" underline"} href={original47} target="_blank" rel="noopener noreferrer">과목별 정답표 ↗</a></div>}
+      </> : answers || accepted ? <div className={muted}>
+        {accepted ? "모든 보기를 인정한 문항이라 정답률에서 제외해요." :
+          `제${round}회 손해사정사 정답표의 ${subject} 열에서 ${no}번을 확인하세요.`}
+        {round === 39 && subject === "손해사정이론" && no === 40 && <p className="mt-2">
+          보험개발원 자료실 한글 파일의 본문은 ③에서 끝나요. 앱 시험지와 별도 사본에는 ③ 500억 원, ④ 600억 원까지 있어요.
+          확정답안은 ③이에요.
+        </p>}
+        <FirstSource round={round} />
       </div> : <div className={muted}>
         이 회차는 확정답안을 대조하지 못해 채점에서 제외해요.{" "}
         <a href="https://certi.kidi.or.kr/" target="_blank" rel="noopener noreferrer" className={subhead + " underline"}>보험개발원에서 확인 ↗</a>

@@ -1,6 +1,9 @@
 import writing from "../writing.json";
 import { bodySolutions } from "./bodySolutions";
 import { vehicleSolutions } from "./vehicleSolutions";
+import propertySolutions from "../propertySolutions.json";
+import marineSolutions from "../marineSolutions.json";
+import bodyExtraSolutions from "../bodyExtraSolutions.json";
 
 type Question = {subject:string; group:string; skill:string; topic:string};
 type Solution = {answer:string; explanation:string; source:string; url:string};
@@ -9,6 +12,21 @@ type Solution = {answer:string; explanation:string; source:string; url:string};
 export const paperSolutions: Record<string,Solution> = {
   ...bodySolutions,
   ...vehicleSolutions,
+  ...propertySolutions,
+  ...marineSolutions,
+  ...bodyExtraSolutions,
+  "신체-제3보험-49-6": {
+    answer: "① 5월 4일, 4세대 계약\n급여 64,000원과 비급여 40,000원을 합해 104,000원이다.\n\n② 7월 3일, 5세대 계약\n급여 48,000원과 비급여 0원을 합해 48,000원이다.\n\n두 통원일의 지급보험금 합계는 152,000원이다.",
+    explanation: "① 4세대 급여\n의원 최소 공제액 10,000원보다 본인부담금의 20%가 크다.\n80,000원 − 16,000원 = 64,000원\n\n① 4세대 비급여\n일반 질병 비급여 50,000원과 3대 비급여 중 증식치료 50,000원은 담보가 다르다. 각각 30%인 15,000원보다 큰 30,000원씩 공제한다.\n(50,000원 − 30,000원) × 2 = 40,000원\n\n② 5세대 급여\n7월 1일 계약 전환을 먼저 확인한다. 건강보험 본인부담률은 80,000 ÷ (80,000 + 120,000) = 40%다. 32,000원, 16,000원, 10,000원 중 가장 큰 금액을 공제한다.\n80,000원 − 32,000원 = 48,000원\n\n② 5세대 비급여\n지문에서 증식치료를 근골격계 이학요법으로 지정했다. 비중증 특약에서 이를 제외한 50,000원에 대해 50%인 25,000원과 최소 공제액 50,000원을 비교한다.\n50,000원 − 50,000원 = 0원",
+    source: "금융위원회 · 4세대와 5세대 실손보험 비교",
+    url: "https://www.fsc.go.kr/no010101/86831",
+  },
+  "차량-대물·차량-48-4": {
+    answer: "Ⅰ. 손해사정서 교부와 설명\n보험회사가 위탁한 경우 손해사정서를 작성하면 지체 없이 보험회사·보험계약자·피보험자·보험금청구권자에게 교부하고 주요 내용을 알린다. 보험계약자 등이 선임한 경우에는 업무 수행 후 지체 없이 보험회사와 보험계약자 등에게 교부하고 설명한다.\n\nⅡ. 공정성 유지와 금지행위\n이해관계자의 이익을 부당하게 침해해서는 안 된다. 고의 은폐·허위 사정, 개인정보 누설, 명의 대여, 부당한 지연·조사 부족, 중복되거나 무관한 자료를 요구해 처리를 지연하는 일, 보험금 지급을 조건으로 합의를 요구하거나 합의서를 작성하는 일은 금지된다. 등록 범위 밖의 사정과 시행령상 이해충돌 행위도 금지된다.\n\nⅢ. 교육 의무\n보험회사와 법인 손해사정업자는 소속 사정사와 보조인을 교육한다. 개인 손해사정업자와 그 보조인은 직접 교육을 받아야 한다. 사정사는 유효한 최초 등록일, 보조인은 보조인이 된 날을 기준으로 2년마다 그 도래일부터 12개월 안에 이수한다.",
+    explanation: "교육 시간은 시행령 별표의 하한을 구별한다. 사정사 20시간, 2개 이상 손해사정 자격을 보유한 경우 30시간, 보조인 15시간이며 각각 외부 교육 5시간 이상을 포함한다.\n\n이해충돌 유형은 자기 또는 규칙상 이해관계자의 사고, 그 이해관계자가 모집한 계약의 사고로 나눈다. 후자는 소속 보험회사나 출자 보험회사와 체결한 계약에 대한 시행령상 예외도 확인한다. 보험회사 위탁 건에서 민감정보는 피보험자의 동의가 없으면 삭제하거나 식별되지 않게 처리한다.",
+    source: "보험업법 제186조의2·제189조와 아래 시행령 자료",
+    url: "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1032888865",
+  },
   "재물-회계원리-49-1": {
     answer: "당기손실 300원",
     explanation: "기초의 상품 10개를 다시 확보하는 데 필요한 금액은 현행원가로 10 × 200원 = 2,000원이다. 기말에 가진 현금 900원과 상품 4개의 현행원가 800원을 합하면 1,700원이다. 따라서 당기손익은 1,700원 − 2,000원 = −300원이다.\n\n검산하면 판매한 6개를 다시 사는 데 1,200원이 필요한데, 판매 대금은 900원이다. 이 문제에서는 기말 판매가 250원과 일반물가인상률 10%를 쓰지 않는다.",

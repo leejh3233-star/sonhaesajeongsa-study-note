@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TRACK, SUBJECTS } from "./course";
 import { QuestionView } from "./components/QuestionView";
 import { SecondAnswer } from "./components/SecondAnswer";
+import { paperSolutions } from "./lib/paperExamples";
 import papers from "./papers.json";
 import { isBoolean, isFiniteNumber, isString, isStringArray, readStored, usePersistentState } from "./persist";
 
@@ -111,6 +112,8 @@ export function PaperLab({ active }: { active: boolean }) {
   const [year, setYear] = usePersistentState(scope + "test-year", recentEnd, isFiniteNumber);
   const [page, setPage] = usePersistentState(scope + "page", 0, isFiniteNumber);
   const [more, setMore] = useState(false);
+  const [openSolution, setOpenSolution] = useState(false);
+  const [examplesOnly, setExamplesOnly] = useState(false);
   const rows = useMemo(() => bank.filter(p => p.track === TRACK && p.subject === subject)
     .sort((a,b) => b.year - a.year || a.number - b.number), [subject]);
   const years = [...new Set(rows.map(p => p.year))];
@@ -129,23 +132,26 @@ export function PaperLab({ active }: { active: boolean }) {
   }
   const ranking = [...counts].sort((a,b) => b[1].n - a[1].n || b[1].points - a[1].points);
   const needle = query.toLowerCase().replace(/\s+/g, "");
-  const filtered = rows.filter(p =>
+  const matching = rows.filter(p =>
     (period === "all" || (period === "recent" ? p.year >= recentStart : p.year === Number(period))) &&
     (!group || p.group === group) && (!reviewOnly || marked.includes(p.id)) &&
     (p.group + p.topic + p.skill + p.round + "회").toLowerCase().replace(/\s+/g, "").includes(needle));
+  const withExample = matching.filter(p=>paperSolutions[p.id]);
+  const filtered = examplesOnly ? withExample : matching;
   const paper = rows.find(p => p.id === current);
   const size = 10;
   const pages = Math.max(1, Math.ceil(filtered.length / size));
   const index = Math.min(Math.max(0, Math.floor(page)), pages - 1);
   const pageRows = filtered.slice(index * size, (index + 1) * size);
-  function jump(id = "") {
+  function jump(id = "", solution = false) {
+    setOpenSolution(solution);
     setCurrent(id);
     const item=rows.find(p=>p.id===id);
     if (item) setYear(item.year);
-    requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
+    if(!solution) requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
   }
   function clear(nextPeriod = "recent") {
-    setQuery(""); setGroup(""); setPeriod(nextPeriod); setPage(0); setReviewOnly(false);
+    setQuery(""); setGroup(""); setPeriod(nextPeriod); setPage(0); setReviewOnly(false); setExamplesOnly(false);
   }
 
   if (paper) {
@@ -165,7 +171,7 @@ export function PaperLab({ active }: { active: boolean }) {
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className={dim}>{subject} · {paper.year}년 제{paper.round}회</span>
-          <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-[var(--accent)] underline underline-offset-4">시험지 PDF 열기 ↗</a>
+          <a href={paper.url} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-[var(--accent)] underline underline-offset-4">{paper.url.endsWith(".pdf")?"시험지 PDF 열기":"보험개발원 시험지 자료실"} ↗</a>
         </div>
         <h3 className="mt-2 flex flex-wrap items-center gap-2 text-xl font-black" aria-live="polite">
           {paper.number}번 / {sheet.length}문항
@@ -189,7 +195,7 @@ export function PaperLab({ active }: { active: boolean }) {
           </p>
         </div>
         <Draft key={paper.id} paper={paper} />
-        <SecondAnswer key={"solution-"+paper.id} paper={paper} />
+        <SecondAnswer key={"solution-"+paper.id} paper={paper} initiallyOpen={openSolution} />
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button type="button" className={button+" "+secondary} disabled={!pos} onClick={()=>jump(sheet[pos-1].id)}>← 이전 문제</button>
           <button type="button" className={button+" "+primary} onClick={()=>jump(sheet[pos+1]?.id)}>
@@ -232,7 +238,7 @@ export function PaperLab({ active }: { active: boolean }) {
         </button>
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           {resume.number>1?<button type="button" className="font-bold text-[var(--accent)]" onClick={()=>jump(selected[0].id)}>1번부터 보기</button>:null}
-          <a className="mx-auto py-3 font-bold text-[var(--accent)] underline underline-offset-4" href={resume.url} target="_blank" rel="noopener noreferrer">시험지 PDF 열기 ↗</a>
+          <a className="mx-auto py-3 font-bold text-[var(--accent)] underline underline-offset-4" href={resume.url} target="_blank" rel="noopener noreferrer">{resume.url.endsWith(".pdf")?"시험지 PDF 열기":"보험개발원 시험지 자료실"} ↗</a>
         </div>
         <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-[var(--border)] pt-4">
           <h3 className="font-black">최근 5년 빈출 영역</h3>
@@ -273,19 +279,32 @@ export function PaperLab({ active }: { active: boolean }) {
         </div>
         {group && <button type="button" className={button + " mt-2 " + secondary} aria-label={group + " 필터 해제"}
           onClick={() => { setGroup(""); setPage(0); }}>{group} ×</button>}
+        <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold">
+          <input type="checkbox" className="size-5 shrink-0 accent-[var(--accent)]" checked={examplesOnly}
+            onChange={e=>{setExamplesOnly(e.target.checked);setPage(0)}} />
+          앱 예시 답안만 보기 ({withExample.length}문항)
+        </label>
+        <div className={dim}>문제를 눌러 직접 풀거나, 답안·해설을 먼저 살펴보세요. 외부 해설은 새 창에서 열려요.</div>
         <div className="mt-2 divide-y divide-[var(--border)]">
           {pageRows.map(p => (
-            <button type="button" key={p.id} className="flex w-full items-center gap-2 py-3 text-left" onClick={() => jump(p.id)}>
+            <div key={p.id} className="paperEntry">
+            <button type="button" className="flex w-full items-center gap-2 py-3 text-left" onClick={() => jump(p.id)}>
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-bold text-[var(--dim)]">
                   {p.year}년 · 제{p.round}회 {p.number}번 · {p.points}점
                   {marked.includes(p.id) && <span className="text-[var(--accent)]"> · ★ 복습</span>}
-                  {readStored(answerKey(p.id), "", isString).trim() && " · 답안 있음"}
+                  {readStored(answerKey(p.id), "", isString).trim() && " · 작성함"}
                 </span>
                 <span className="mt-1 block font-bold">{p.topic}</span>
               </span>
               <span aria-hidden="true" className="text-xl text-[var(--dim)]">›</span>
             </button>
+            <button type="button" className="answerLink" aria-label={p.year+"년 "+subject+" "+p.number+"번 답안·해설 보기"}
+              onClick={()=>jump(p.id,true)}>
+              답안·해설 보기
+              {paperSolutions[p.id] && <span>예시 수록</span>}
+            </button>
+            </div>
           ))}
         </div>
         {!filtered.length && <div className="py-6 text-center">

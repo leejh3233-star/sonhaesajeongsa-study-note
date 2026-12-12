@@ -176,7 +176,27 @@ async function verify(browser, home, width) {
     await click('시험 마치기')
     await page.getByText(/채점 결과 · 40문항 중 0개 정답/).waitFor()
     await page.getByText(/오답 1 · 미응답 39/).waitFor()
-    console.log(width, 'PASS 1차 글자·원본·공통 조건·저장·채점·오프라인')
+    await click('← 시험 선택')
+    await first(2018, '손해사정이론')
+    await question(1)
+    for (const [n,mark] of [[9,'①'],[27,'④']]) {
+      await click('답안표')
+      await click(new RegExp('^'+n+'번 문제'))
+      await question(n)
+      await page.getByRole('group',{name:n+'번 답 선택',exact:true}).getByRole('button',{name:mark}).click()
+    }
+    await click('답안표')
+    await click('시험 마치기')
+    await page.getByText(/채점 결과 · 39문항 중 1개 정답/).waitFor()
+    await offlineReload()
+    await page.getByText(/오답 0 · 미응답 38 · 채점 제외 1/).waitFor()
+    await btn(/^9번 문제 · ① 전항 인정 · 채점 제외/).waitFor()
+    await click(/^27번 문제 · ④ 정답/)
+    await question(27)
+    await page.getByText(/내 답 ④ · 정답 ②·③·④/).waitFor()
+    await fit('복수 정답')
+    await context.setOffline(false)
+    console.log(width, 'PASS 1차 글자·원본·공통 조건·저장·복수 정답·전항 인정·오프라인')
 
     await second('신체', '의학이론')
     await question(1, '대퇴골골절')
@@ -209,7 +229,7 @@ async function verify(browser, home, width) {
     await offlineReload()
     await question(2)
     await image(1)
-    const expected = ['1-보험업법-2026','1-손해사정이론-2025','1-보험업법-2024','2-의학이론-2026','2-회계원리-2026','2-대물·차량-2026']
+    const expected = ['1-보험업법-2026','1-손해사정이론-2025','1-보험업법-2024','1-손해사정이론-2018','2-의학이론-2026','2-회계원리-2026','2-대물·차량-2026']
     assert.deepEqual(fetched.slice(start), expected)
     const cached = await page.evaluate(async () => {
       const entries = await (await caches.open('study-paper-files-v1')).keys()
@@ -217,7 +237,7 @@ async function verify(browser, home, width) {
     })
     assert.deepEqual(cached.sort(), expected.map(id => regions[id].sha).sort())
     assert.deepEqual(errors, [])
-    console.log(width, 'PASS 2차 신체·재물·차량, 문항별 저장, 시험지 6개 캐시 및 오프라인 재실행')
+    console.log(width, 'PASS 2차 신체·재물·차량, 문항별 저장, 시험지 7개 캐시 및 오프라인 재실행')
   } finally { await context.close() }
 }
 

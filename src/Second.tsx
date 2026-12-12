@@ -11,7 +11,9 @@ import {
   isString,
   usePersistentState,
 } from "./persist";
-import { splitModelAnswer } from "./lib/text";
+import { AnswerText } from "./components/AnswerText";
+import { RuleNote } from "./components/RuleNote";
+import { essayRule } from "./lib/verifiedRules";
 import writing from "./writing.json";
 import { PracticeTopics, showEssay } from "./components/PracticeTopics";
 
@@ -28,9 +30,9 @@ export interface SecondTerm {
 // 첨삭 결과 글자 크기 — 보통 / 크게 / 아주 크게 3단계, 기록에 저장된다
 type EssayFontSize = "normal" | "large" | "xlarge";
 const ESSAY_FONT_CLASS: Record<EssayFontSize, string> = {
-  normal: "text-[15px] leading-[1.9]",
-  large: "text-[18px] leading-[2]",
-  xlarge: "text-[21px] leading-[2.1]",
+  normal: "essayReading",
+  large: "essayReading larger",
+  xlarge: "essayReading largest",
 };
 const ESSAY_FONT_LABEL: Record<EssayFontSize, string> = {
   normal: "보통",
@@ -1008,7 +1010,7 @@ export function Second({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-black">📚 첨삭 기록</h3>
           <div
-            className="flex items-center gap-1 rounded-full bg-[var(--surface)] p-1 shadow-sm"
+            className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--surface)] p-1 shadow-sm"
             role="group"
             aria-label="첨삭 결과 글자 크기"
           >
@@ -1082,18 +1084,12 @@ export function Second({
               <ol className={`mt-1 list-decimal space-y-1 pl-5 ${essayFontClass}`}>
                 {a.feedback.modelOutline.map((x) => <li key={x}>{x}</li>)}
               </ol>
-              <h4 className="mt-3 font-black">모범 답안</h4>
+              <RuleNote note={essayRule(a.subject,a.topic)}/>
+              <h4 className="mt-3 font-black">AI 모범 답안 예시</h4>
               <div
                 className={`mt-1 space-y-3 rounded-xl bg-[var(--surface2)] px-3.5 py-3 ${essayFontClass}`}
               >
-                {splitModelAnswer(
-                  a.feedback.modelAnswer,
-                  a.feedback.modelOutline,
-                ).map((p, i) => (
-                  <p key={i} className={p.heading ? "font-black" : undefined}>
-                    {p.text}
-                  </p>
-                ))}
+                <AnswerText text={a.feedback.modelAnswer} outline={a.feedback.modelOutline}/>
               </div>
               <p className={`mt-3 font-bold text-[var(--accent)] ${essayFontClass}`}>
                 다음 연습 · {a.feedback.nextDrill}

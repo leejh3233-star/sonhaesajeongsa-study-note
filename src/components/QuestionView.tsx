@@ -73,7 +73,7 @@ function Reader({sheet,subject,year,stage,number:no,url}:Props & {sheet:Sheet}){
     <p>{error==='file'?'이 단일 파일에는 해당 시험지가 없어요.':'인터넷 연결을 확인하고 다시 시도해 주세요.'} 아래에서 같은 회차와 과목의 PDF를 선택해도 돼요. 파일은 이 기기에서만 읽어요.</p>
     <div className="q-tools">
       <button onClick={()=>retry({})} type="button">다시 불러오기</button>
-      <a href={url} target="_blank" rel="noopener noreferrer">원본 PDF ↗</a>
+      <a href={url} target="_blank" rel="noopener noreferrer">{url.endsWith(".pdf")?"원본 PDF":"보험개발원 원본 자료실"} ↗</a>
     </div>
     <input aria-label="이 기기에서 시험지 선택" type="file" accept=".pdf,application/pdf" onChange={e=>{
       const file=e.target.files?.[0]

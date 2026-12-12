@@ -135,6 +135,7 @@ async function addMinutes(p,minutes){
 }
 async function login(p){
   await button(p,'기기 연동').click()
+  await button(p,'이메일 링크로 로그인').click()
   assert.equal(await p.locator('#sync-password').count(),0)
   assert.equal(await p.locator('#sync-email').inputValue(),'')
   assert(await p.evaluate(()=>['linked','owner','auth','pending'].every(x=>!localStorage.getItem('sonhae:note-'+x))))
@@ -165,7 +166,7 @@ async function checkReload(p){
 async function conflict(writer,reader,preferLocal){
   const revision=row.revision
   const save=(p,text)=>p.evaluate(({draft,text})=>localStorage.setItem(draft,JSON.stringify(text)),{draft,text})
-  const remote='먼저 동기화한 답안 '+revision,local='이 기기에서 수정한 답안 '+revision
+  let remote='먼저 동기화한 답안 '+revision,local='이 기기에서 수정한 답안 '+revision
   await save(writer,remote)
   await save(reader,local)
   await sync(writer)
@@ -177,11 +178,30 @@ async function conflict(writer,reader,preferLocal){
   await layout(reader)
   const read=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),draft)
   assert.equal(await read(reader),local)
+  assert.match(await reader.locator('.link-issue').innerText(),/신체 2차 · 약술 답안 1건/)
+  // 충돌을 확인한 뒤 다른 탭 또는 다른 기기에서 고친 경우에는 이전 선택을 적용하지 않는다.
+  if(preferLocal){
+    local+=' (다른 탭에서 다시 수정)'
+    await save(reader,local)
+  }else{
+    remote+=' (다른 기기에서 다시 수정)'
+    await save(writer,remote)
+    await sync(writer)
+    await waitForRevision(revision+2)
+    await ready(writer)
+  }
+  const latest=row.revision
+  await button(reader,preferLocal?'서버 기록 선택':'이 기기 기록 선택').click()
+  await reader.locator('dialog[open] [role=status]').filter({hasText:'다시 비교'}).waitFor()
+  assert.equal(row.revision,latest)
+  assert.equal(await read(reader),local)
+  await button(reader,'기록 다시 비교').click()
+  await reader.waitForFunction(()=>document.querySelector('dialog[open] [role=status]')?.textContent==='')
   await button(reader,preferLocal?'이 기기 기록 선택':'서버 기록 선택').click()
   await ready(reader)
   const chosen=preferLocal?local:remote
   assert.equal(await read(reader),chosen)
-  assert.equal(row.revision,revision+(preferLocal?2:1))
+  assert.equal(row.revision,latest+Number(preferLocal))
   await sync(writer)
   await ready(writer)
   assert.equal(await read(writer),chosen)
@@ -194,6 +214,30 @@ async function records(p,minutes){
   assert.deepEqual(data.map(r=>r.ms/60000).sort((a,b)=>a-b),minutes)
   assert(data.every(r=>r.day===day&&r.manual))
   assert.equal(new Set(data.map(r=>r.id)).size,data.length)
+}
+async function refuseDamagedRecord(p){
+  const current=row
+  const before=()=>p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[draft,key,progress,'sonhae:study221-synced'])
+  const snapshot=await before()
+  const updates=()=>events.filter(([,path])=>/^(PATCH|POST) \/rest\//.test(path)).length
+  const count=updates()
+  const wrong=JSON.parse(current.body)
+  // 유효한 약술 변경분 뒤에 허용하지 않은 키가 있어도 전체를 적용하지 않는다.
+  wrong.records.find(([track,name])=>track==='신체'&&name==='second:draft')[2]='적용되면 안 되는 답안'
+  wrong.records.push(['공통','ai-settings','허용 목록 밖의 값'])
+  for(const fake of [{...current,revision:current.revision+1,body:JSON.stringify(wrong)},
+    {...current,revision:current.revision-1}]){
+    row=fake
+    await sync(p)
+    await ready(p)
+    assert.match(await p.locator('dialog[open] [role=status]').innerText(),/기록 형식/)
+    assert.deepEqual(await before(),snapshot)
+    assert.equal(updates(),count)
+  }
+  row=current
+  await sync(p)
+  await ready(p)
+  assert.equal(await p.locator('dialog[open] [role=status]').innerText(),'')
 }
 async function waitForRevision(n){
   for(let i=0;i<100&&!failures.length;i++){
@@ -213,13 +257,19 @@ async function run(){
     await records(pc,[11])
     await records(phone,[7])
     await login(pc)
+    await ready(pc)
+    assert.match(await pc.locator('dialog[open] .link-result').innerText(),/서버에 저장/)
     await sync(pc)
     await waitForRevision(1)
     await login(phone)
+    await ready(phone)
+    assert.match(await phone.locator('dialog[open] .link-result').innerText(),/합쳐 저장/)
     await sync(phone)
     await records(phone,[7,11])
     await waitForRevision(2)
     await sync(pc)
+    await ready(pc)
+    assert.match(await pc.locator('dialog[open] .link-result').innerText(),/변경을 받았어요|기록이 같아요/)
     await records(pc,[7,11])
     for(const [p,name] of [[pc,'PC'],[phone,'mobile']]){
       const data=await p.evaluate(({progress,draft})=>[progress,draft,'sonhae-study:v1:ai-settings']
@@ -230,11 +280,23 @@ async function run(){
     }
     await checkReload(pc)
     await checkReload(phone)
+    await pc.context().setOffline(true)
+    await pc.waitForFunction(()=>!navigator.onLine)
+    const last=await pc.evaluate(()=>localStorage.getItem('sonhae:study221-synced'))
+    await sync(pc)
+    await pc.locator('dialog[open] [role=status]').filter({hasText:'오프라인'}).waitFor()
+    assert.equal(await pc.evaluate(()=>localStorage.getItem('sonhae:study221-synced')),last)
+    await records(pc,[7,11])
+    await pc.context().setOffline(false)
+    await pc.waitForFunction(()=>navigator.onLine&&document.querySelector('dialog[open] [role=status]')?.textContent==='')
+    await ready(pc)
     await conflict(phone,pc,false)
     await conflict(pc,phone,true)
     await button(pc,'연결 해제').click()
     await pc.locator('#sync-email').waitFor()
     await records(pc,[7,11])
+    assert(await pc.evaluate(()=>!localStorage.getItem('sonhae:study221-linked')&&!localStorage.getItem('sonhae:study221-auth')))
+    await refuseDamagedRecord(phone)
     for(const device of ['PC','mobile']){
       for(const endpoint of ['POST /auth/v1/otp','POST /auth/v1/verify','GET /rest/v1/note_sync_v1'])
         assert(events.some(([name,path])=>name===device&&path===endpoint),device+' '+endpoint)
@@ -242,7 +304,7 @@ async function run(){
     assert(events.some(([,path])=>path==='PATCH /rest/v1/note_sync_v1'))
     assert(events.some(([,path])=>path==='POST /auth/v1/logout'))
     assert.deepEqual(failures,[])
-    console.log('PASS 모의 이메일 인증, PC ↔ 모바일, 시간 7분 + 11분, 재접속·연결 해제, 충돌 양방향 선택, 기기 전용 데이터 제외')
+    console.log('PASS 모의 이메일 인증, PC ↔ 모바일, 시간 7분 + 11분, 오프라인·재접속·연결 해제, 변경 재비교와 충돌 양방향 선택, 기기 전용 데이터 제외, 손상·구버전 기록 거부')
   }catch(e){console.error(failures,events);throw e}
   finally{await browser.close()}
 }

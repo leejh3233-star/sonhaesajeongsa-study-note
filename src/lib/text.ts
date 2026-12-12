@@ -324,7 +324,9 @@ export function splitModelAnswer(
   for (const line of raw.split(/\n+/)) {
     const t = line.trim();
     if (!t) continue;
-    for (const p of t.split(
+    // 선고일의 월과 일을 목차 번호로 오인하지 않도록 날짜 안의 점은 분리 대상에서 제외한다.
+    const dated = t.replace(/\b\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?/g, s=>s.replaceAll(".","\uE000"));
+    for (const p of dated.split(
       // "II." 안의 두 번째 "I"처럼 표시 안에 겹친 짧은 표시 앞에서는
       // 나누지 않게, 앞 글자가 글자·숫자·점이 아닐 때만 나눈다
       /(?<![A-Za-z0-9ⅠⅡⅢⅣⅤⅥ.])(?=(?:Ⅰ\.|Ⅱ\.|Ⅲ\.|Ⅳ\.|Ⅴ\.|Ⅵ\.|III\.|II\.|I\.|VI\.|IV\.|V\.|\d{1,2}\.)\s)/,
@@ -386,5 +388,5 @@ export function splitModelAnswer(
     }
     if (cur) paras.push({ text: cur });
   }
-  return paras.length ? paras : [{ text: raw }];
+  return paras.length ? paras.map(p=>({...p,text:p.text.replaceAll("\uE000",".")})) : [{ text: raw }];
 }

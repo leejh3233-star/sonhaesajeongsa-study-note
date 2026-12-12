@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
 import firstIndex from "../firstIndex.json";
-import { archivedAnswer, archivedSource } from "../lib/answerKeys";
-import { EXAM_QUESTIONS, isAllAccepted, isConceptPractice } from "../lib/questions";
+import { answerMarks, firstAnswerKey } from "../lib/answerKeys";
 import { isBoolean, readStored, scrollPageToTop, usePersistentState } from "../persist";
-import { FirstAnswer } from "./FirstAnswer";
+import { FirstAnswer, FirstSource } from "./FirstAnswer";
 import { QuestionView } from "./QuestionView";
 
 type Paper = (typeof firstIndex)[number];
@@ -11,6 +10,10 @@ type Answer = { questionId: string; picked: number };
 const years = [...new Set(firstIndex.map(p => p.year))].sort((a, b) => b - a);
 const subjects = [...new Set(firstIndex.map(p => p.subject))];
 const labels = ["①", "②", "③", "④"];
+const verdictLabels = {
+  right: "정답", wrong: "오답", missing: "미응답",
+  accepted: "전항 인정 · 채점 제외", practice: "개념 연습 · 채점 제외", unknown: "정답 미확인 · 채점 제외",
+};
 const answersKey = (p: Paper) => `first:answers:${p.year}:${p.subject}`;
 const cursorKey = (p: Paper) => `first:cursor:${p.year}:${p.subject}`;
 const resultKey = (p: Paper) => `first:result:${p.year}:${p.subject}`;
@@ -22,8 +25,8 @@ function validAnswers(v: unknown): v is Answer[] {
     && new Set(v.map(a => a.questionId)).size === v.length;
 }
 
-function hasKey(round:number) {
-  return round === 48 || round === 49 || !!archivedSource(round);
+function paperKeys(paper:Paper) {
+  return Array.from({length:paper.count}, (_,i) => firstAnswerKey(paper.round, paper.subject, i+1));
 }
 
 const box = "mt-3 min-w-0 rounded-[var(--radius)] bg-[var(--surface)] p-3 shadow-sm sm:p-4";
@@ -47,6 +50,7 @@ export function FirstSession({ running, onRun }: { running: boolean; onRun: (run
   const done = readStored<Answer[]>(answersKey(paper), [], validAnswers).length;
   const cursor = readStored(cursorKey(paper), 1, validNo);
   const reviewed = done > 0 && readStored(resultKey(paper), false, isBoolean);
+  const gradedCount = paperKeys(paper).filter(k => k.kind === "graded").length;
   return (
     <section className={box} aria-label="1차 시험 선택">
       <div className="flex items-center justify-between gap-2">
@@ -66,7 +70,7 @@ export function FirstSession({ running, onRun }: { running: boolean; onRun: (run
         </label>
       </div>
       <div className={caption + " mt-3"} aria-live="polite">
-        제{paper.round}회 · {hasKey(paper.round) ? "시험을 마치면 채점해요." : "정답표 미확인 · 답안만 저장해요."}
+        제{paper.round}회 · {gradedCount ? `시험을 마치면 ${gradedCount}문항을 채점해요.` : "정답표 미확인 · 답안만 저장해요."}
         {done > 0 && <div className="font-bold">{done}문항 응답 · {paper.count - done}문항 미응답</div>}
       </div>
       <button type="button" className={primary + " mt-3 w-full"} onClick={() => change(true)}>
@@ -88,29 +92,22 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
   const [sheet, setSheet] = useState(finished && answers.length > 0);
   const [confirmReset, setConfirmReset] = useState(false);
   const review = finished && answers.length > 0;
-  const source = archivedSource(round);
   const chosen = new Map(answers.map(a => [Number(a.questionId), a.picked]));
   const all = Array.from({length:count}, (_,i) => i + 1);
   const missing = all.filter(n => !chosen.has(n));
-  const key = new Map(EXAM_QUESTIONS.filter(q => q.round === round && q.subject === subject
-    && !isConceptPractice(q.id) && !isAllAccepted(q.id) && q.answers.length === 1)
-    .map(q => [q.no, q.answers[0]]));
-  if (source) for (const n of all) {
-    const answer = archivedAnswer(round, subject, n);
-    const id = `${round}-${subject}-${n}`;
-    if (answer && !key.has(n) && !isAllAccepted(id) && !isConceptPractice(id)) key.set(n, answer);
-  }
-  const graded = key.size > 0;
-  const right = all.filter(n => key.has(n) && chosen.get(n) === key.get(n)).length;
-  const wrong = all.filter(n => key.has(n) && chosen.has(n) && chosen.get(n) !== key.get(n));
-  function status(n: number) {
-    if (!graded) return "";
-    if (!key.has(n)) {
-      const id = `${round}-${subject}-${n}`;
-      return isAllAccepted(id) ? "전항 인정 · 채점 제외" : isConceptPractice(id) ? "개념 연습 · 채점 제외" : "채점 제외";
-    }
-    return !chosen.has(n) ? "미응답" : chosen.get(n) === key.get(n) ? "정답" : "오답";
-  }
+  // 기록에는 선택한 번호만 남긴다. 예전에 푼 시험도 현재의 대조표로 다시 계산한다.
+  const keys = paperKeys(paper);
+  const current = keys[no - 1];
+  const gradedCount = keys.filter(k => k.kind === "graded").length;
+  const graded = gradedCount > 0;
+  const verdicts = keys.map((key,i) => {
+    if (key.kind !== "graded") return key.kind;
+    const picked = chosen.get(i + 1);
+    return !picked ? "missing" : key.answers.includes(picked) ? "right" : "wrong";
+  });
+  const right = verdicts.filter(v => v === "right").length;
+  const wrong = all.filter(n => verdicts[n-1] === "wrong");
+  const status = (n:number) => verdictLabels[verdicts[n-1]];
   function show(next: number | "sheet") {
     if (next !== "sheet") setNo(next);
     setConfirmReset(false);
@@ -152,12 +149,12 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
         {sheet ? (
           <>
             <h3 className="mt-3 text-lg font-black" aria-live="polite">
-              {review ? graded ? `채점 결과 · ${key.size}문항 중 ${right}개 정답` : "내 답안" : "답안표"}
+              {review ? graded ? `채점 결과 · ${gradedCount}문항 중 ${right}개 정답` : "내 답안" : "답안표"}
             </h3>
             {review && graded && <div className={caption + " mt-1"}>
-              오답 {wrong.length} · 미응답 {key.size - right - wrong.length} · 채점 제외 {count-key.size}
-              <div>확정답안 공개 사본 기준이에요. 채점에서 빠진 문항은 ‘제외’로 표시해요.</div>
-              {source && <a className={link} href={source} target="_blank" rel="noopener noreferrer">제{round}회 확정답안 사본 ↗</a>}
+              오답 {wrong.length} · 미응답 {gradedCount - right - wrong.length} · 채점 제외 {count-gradedCount}
+              <div>시험 당시 확정답안 기준이에요. ‘제외’ 문항은 정답률에 넣지 않아요.</div>
+              <FirstSource round={round} />
             </div>}
             {!graded && <div className={caption + " mt-1"}>확정답안을 대조하지 못해 채점하지 않아요. <a href="https://certi.kidi.or.kr/" className={link} target="_blank" rel="noopener noreferrer">보험개발원에서 확인 ↗</a></div>}
             <div className="mt-3 flex flex-wrap gap-2">
@@ -180,7 +177,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
                   <span className="text-xs">{n}번</span>
                   <b className="text-lg">{mark ? labels[mark-1] : "–"}</b>
                   {seen.includes(n) && <span className="text-xs font-bold">해설</span>}
-                  {verdict && <span className="text-xs font-bold">{key.has(n) ? verdict : "제외"}</span>}
+                  {verdict && <span className="text-xs font-bold">{keys[n-1].kind === "graded" ? verdict : "제외"}</span>}
                 </button>;
               })}
             </div>
@@ -198,7 +195,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
             <QuestionView stage={1} year={year} subject={subject} number={no} url={paper.url} />
             {review ? <div className="mt-3 rounded-xl bg-[var(--tint)] p-3">
               <b className="text-[var(--accent)]">{status(no) || "답안 확인"}</b>
-              <div>내 답 {labels[(chosen.get(no) ?? 0) - 1] ?? "없음"}{key.has(no) && ` · 정답 ${labels[key.get(no)! - 1]}`}</div>
+              <div>내 답 {labels[(chosen.get(no) ?? 0) - 1] ?? "없음"}{current.kind === "graded" && ` · 정답 ${answerMarks(current.answers)}`}</div>
             </div> : <>
               <div className="mt-2 flex items-center justify-between">
                 <b className="text-sm">내 답</b>
@@ -212,7 +209,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
               </div>
             </>}
             <FirstAnswer key={no} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
-              answer={key.get(no)} source={source} seen={seen.includes(no)} reviewing={review}
+              answer={current} seen={seen.includes(no)} reviewing={review}
               onReveal={() => setSeen(previous => previous.includes(no) ? previous : [...previous, no])} />
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" disabled={no===1} className={soft} onClick={()=>show(no-1)}>← 이전 문제</button>

@@ -16,3 +16,10 @@
 .link-help{margin-block:10px;background:var(--surface2);padding:10px 12px;border-radius:12px}
 .link-help summary{cursor:pointer;font-size:15px;font-weight:750;color:var(--accent)}
 .link-box [role=status]:not(:empty){margin-bottom:10px}
+.link-box .link-result,.link-issue ul{display:block;background:var(--surface2);padding:10px 12px;border-radius:12px;color:var(--text);font-size:15px;word-break:keep-all}
+.link-issue ul{margin-top:8px}
+.link-box .link-change,.link-box .link-compare{background:transparent;color:var(--accent);font-size:15px}
+.link-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.link-box .link-actions button{padding-inline:4px;font-size:15px;word-break:keep-all}
+.link-box input:read-only{color:var(--dim)}
+.link-box [role=status]:empty{padding:0}

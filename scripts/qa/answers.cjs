@@ -30,18 +30,22 @@ async function verify(browser,width) {
         assert(url.origin===origin)
         if(url.pathname==='/api/ai'){
           assert(expectedAI && req.method()==='POST' && req.headers()['x-ai-key']===mockKey)
-          const {stage,subject,year}=expectedAI
+          const {stage,subject,year,no}=expectedAI
           expectedAI=false
           const body=req.postDataJSON()
           assert(!req.postData().includes(marker) && !req.postData().includes(mockKey))
           assert(body.task==='paperSolution'&&body.image.mimeType==='image/jpeg')
-          for(const word of [year+'년',stage+'차',subject,'1번'])assert(body.prompt.includes(word))
+          for(const word of [year+'년',stage+'차',subject,no+'번'])assert(body.prompt.includes(word))
+          if(stage===1){
+            assert.match(body.prompt,/대조된 정답은 ③·④/)
+            assert.match(body.prompt,/복수 정답/)
+          }
           const bytes=Buffer.from(body.image.dataBase64,'base64')
           assert(bytes.length>1000&&bytes.readUInt16BE(0)===0xffd8)
           const sof=bytes.indexOf(Buffer.from([0xff,0xc0]))
           assert(sof>0)
           const height=bytes.readUInt16BE(sof+5),width=bytes.readUInt16BE(sof+7)
-          const areas=regions[[stage,subject,year].join('-')].items[0]
+          const areas=regions[[stage,subject,year].join('-')].items[no-1]
           const minRatio=areas.reduce((sum,r)=>sum+r[4]-r[2],0)/Math.max(...areas.map(r=>r[3]-r[1]))
           assert(height/width>=minRatio*.99,'문항의 공통 조건 또는 이어지는 지문 누락')
           calls.push(createHash('sha256').update(bytes).digest('hex'))
@@ -98,9 +102,9 @@ async function verify(browser,width) {
       assert.deepEqual(failures,[])
       return panel
     }
-    const ai=async (panel,stage,subject,year)=>{
+    const ai=async (panel,stage,subject,year,no=1)=>{
       const before=calls.length
-      expectedAI={stage,subject,year}
+      expectedAI={stage,subject,year,no}
       await click('AI 해설 만들기',panel)
       await panel.getByText(mock.answer,{exact:false}).waitFor()
       assert.equal(calls.length,before+1)
@@ -131,6 +135,8 @@ async function verify(browser,width) {
     const choices=p.getByRole('group',{name:'1번 답 선택',exact:true})
     await click('①',choices)
     let panel=await open(1)
+    assert.equal(await panel.getByRole('link',{name:/제49회 보험개발원 확정 공지/}).getAttribute('href'),'https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/3047')
+    assert.equal(await panel.getByRole('link',{name:/시험지·확정답안 자료실/}).getAttribute('href'),'https://certi.kidi.or.kr:10443/exam/library/past-list/view/3043')
     assert.match(await panel.innerText(),/정답\s*②/)
     assert.match(await panel.innerText(),/내 답\s*①/)
     assert.match(await panel.innerText(),/자회사란/)
@@ -171,6 +177,10 @@ async function verify(browser,width) {
       assert.match(body,check)
       if(no===40)assert(!/정답\s*③\s*[·,]\s*④/.test(body))
       else assert.equal(await button(panel,'AI 해설 만들기').count(),0)
+      if(no===37){
+        assert.match(body,/확정답안 ① · 개념 연습 · 비채점/)
+        assert.match(body,/확률 합이 1\.1/)
+      }
       if(no===32){
         for(const n of [35,37]){
           await jump(n)
@@ -182,11 +192,45 @@ async function verify(browser,width) {
     await first(2024,'보험업법')
     panel=await open(1)
     assert.match(await panel.innerText(),/정답\s*②/)
+    await panel.getByText('자료실이 열리지 않을 때').click()
     assert.match(await panel.getByRole('link',{name:/제47회 확정답안 사본/}).getAttribute('href'),/^https:/)
+    await click('← 시험 선택')
+    await first(2022,'보험업법')
+    await jump(19)
+    const pick19=p.getByRole('group',{name:'19번 답 선택',exact:true})
+    await click('①',pick19)
+    panel=await open(1)
+    assert.match(await panel.innerText(),/정답\s*②·④/)
+    assert.match(await panel.innerText(),/오답/)
+    await panel.getByText('자료실이 열리지 않을 때').click()
+    assert.match(await panel.getByRole('link',{name:/정답 변경 공지/}).getAttribute('href'),/^https:/)
+    for(const mark of ['②','④']){
+      await click(mark,pick19)
+      await panel.getByText('맞았어요',{exact:true}).waitFor()
+    }
+    await click('← 시험 선택')
+    await first(2017,'보험계약법')
+    for(const n of [12,30]){
+      await jump(n)
+      panel=await open(1)
+      assert.match(await panel.innerText(),/전항 인정.*채점 제외/)
+      assert.equal(await panel.getByRole('button').count(),0)
+    }
+    await click('← 시험 선택')
+    await first(2020,'보험업법')
+    panel=await open(1)
+    await panel.getByText('자료실이 열리지 않을 때').click()
+    assert.match(await panel.getByRole('link',{name:/보험개발원 확정답안/}).getAttribute('href'),/^https:\/\/www\.kidi\.or\.kr\//)
+    await click('← 시험 선택')
+    await first(2016,'손해사정이론')
+    await jump(40)
+    panel=await open(1)
+    assert.match(await panel.innerText(),/③ 500억 원, ④ 600억 원/)
+    assert.match(await panel.innerText(),/정답\s*③/)
     await click('← 시험 선택')
     await first(2014,'보험업법')
     panel=await open(1)
-    assert.match(await panel.innerText(),/확정답안 미확인/)
+    assert.match(await panel.innerText(),/정답\s*③/)
     await click('AI 해설 만들기',panel)
     await panel.getByRole('status').filter({hasText:/API 키/}).waitFor()
     assert.deepEqual(calls,[])
@@ -197,12 +241,14 @@ async function verify(browser,width) {
     })),mockKey)
     await p.reload()
     await question(1)
+    await jump(39)
     panel=await open(1)
-    await ai(panel,1,'보험업법',2014)
+    assert.match(await panel.innerText(),/정답\s*③·④/)
+    await ai(panel,1,'보험업법',2014,39)
     await click('다음 문제 →')
-    await question(2)
+    await question(40)
     assert(!(await (await open(1)).innerText()).includes(mock.answer))
-    console.log('PASS',width,'1차 정답·정정·채점 제외·미확인·시험 복습·모의 해설')
+    console.log('PASS',width,'1차 정답·정정·복수 정답·채점 제외·시험 복습·모의 해설')
 
     for(const [track,subject] of [['신체','의학이론'],['재물','회계원리'],['차량','대물·차량']]){
       await click(track+' 2차')

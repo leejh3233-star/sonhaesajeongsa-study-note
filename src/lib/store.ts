@@ -6,6 +6,7 @@ import {schedule,resetBook} from "./review"
 // 저장소가 아니라 코드에서 읽는다. 기본은 이 기기에 저장한다. 연동 시 허용한 항목만 계정별로 병합한다.
 import { GROUP_DEFS, TERMS } from "./catalog";
 import { EXAM_QUESTIONS, isConceptPractice } from "./questions";
+import {hasUnsupportedClaim, reviewDate, ruleFor} from "./verifiedRules";
 import { readStored, writeStored } from "../persist";
 import { examStatic } from "./examStatic";
 import {
@@ -58,6 +59,11 @@ interface ExamAttemptRow {
 interface BreakdownRow {
   questionId: string;
   resultJson: string;
+  reviewedAt?: string;
+}
+function activeBreakdown(row:BreakdownRow){
+  const q=EXAM_QUESTIONS.find(q=>q.id===row.questionId);
+  return q && (row.reviewedAt===reviewDate || !ruleFor({stage:1,year:q.year,subject:q.subject,number:q.no}));
 }
 interface SecondAttemptRow {
   id: number;
@@ -342,7 +348,7 @@ export function getExamData() {
   const attemptRows = load<ExamAttemptRow[]>(K.examAttempts, []);
   const breakdownRows = load<BreakdownRow[]>(K.examBreakdowns, []);
   const attemptById = new Map(attemptRows.map((r) => [r.questionId, r]));
-  const breakdownIds = new Set(breakdownRows.map((r) => r.questionId));
+  const breakdownIds = new Set(breakdownRows.filter(activeBreakdown).map((r) => r.questionId));
   const { termStats, termKeysById } = examStatic();
   const questions = EXAM_QUESTIONS.map((q) => {
     const attempt = attemptById.get(q.id);
@@ -384,10 +390,10 @@ export function getCachedBreakdown(questionId: string): Breakdown | null {
   const row = load<BreakdownRow[]>(K.examBreakdowns, []).find(
     (r) => r.questionId === questionId,
   );
-  if (!row) return null;
+  if (!row || !activeBreakdown(row)) return null;
   try {
     const parsed = breakdownSchema.safeParse(JSON.parse(row.resultJson));
-    return parsed.success ? parsed.data : null;
+    return parsed.success && !hasUnsupportedClaim(parsed.data) ? parsed.data : null;
   } catch {
     return null;
   }
@@ -400,8 +406,8 @@ export function saveBreakdown(
   const rows = load<BreakdownRow[]>(K.examBreakdowns, []);
   const row = rows.find((r) => r.questionId === questionId);
   const resultJson = JSON.stringify(breakdown);
-  if (row) row.resultJson = resultJson;
-  else rows.push({ questionId, resultJson });
+  if (row) Object.assign(row,{resultJson,reviewedAt:reviewDate});
+  else rows.push({ questionId, resultJson, reviewedAt:reviewDate });
   save(K.examBreakdowns, rows);
   bumpStudyDay();
 }

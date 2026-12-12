@@ -1,4 +1,36 @@
-# 손해사정사 1차 기출 240문항 정답 대조 기록
+# 손해사정사 1차 기출 1,560문항 정답 대조 기록
+
+## 제37~49회 보험개발원 원본 대조
+
+2026년 12월 12일 한국 기준. 보험개발원 기출 자료실의 13개 ZIP에서 확정답안 원본을 확보했다. 손해사정사 쪽 보험업법·보험계약법·손해사정이론을 과목당 40문항씩 대조했다. **1,552문항을 채점한다.** 단일 정답 1,545문항과 복수 정답 7문항이 해당한다. 전항 인정 7문항과 개념 연습 1문항은 정답률에서 제외한다. 모든 회차는 당시 확정답안을 기준으로 한다. 이 기록은 개별 해설의 법적 정확성이나 현행 제도와의 일치 여부를 보증하지 않는다.
+
+| 회차 · 연도 | 보험개발원 원본 | 예외 및 유의점 |
+| --- | --- | --- |
+| 37회 · 2014 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/321) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/323) | 보험업법 39번 ③·④, 보험계약법 4·7번 ②·③, 이론 15번 ③·④. 이론 16번 전항 인정 |
+| 38회 · 2015 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/357) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/358) | 모두 단일 정답 |
+| 39회 · 2016 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2514) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2516) | 모두 단일 정답. 이론 40번 본문 차이는 아래 참고 |
+| 40회 · 2017 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2557) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2559) | 보험계약법 12·30번 전항 인정 |
+| 41회 · 2018 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2585) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2591) | 이론 27번 ②·③·④. 보험업법 32번, 이론 9번 전항 인정 |
+| 42회 · 2019 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2623) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2628) | 모두 단일 정답 |
+| 43회 · 2020 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2695) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2707) | 모두 단일 정답 |
+| 44회 · 2021 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2732) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2742) | 보험업법 13번 ③·④ |
+| 45회 · 2022 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2810) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2811) | 보험업법 19번 ②·④. 이론 29번 전항 인정 |
+| 46회 · 2023 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2898) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2899) | 모두 단일 정답 |
+| 47회 · 2024 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2939) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2936) | 모두 단일 정답 |
+| 48회 · 2025 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/2982) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/2977) | 이론 37번 확정답안 ①은 개념 연습으로만 제공 |
+| 49회 · 2026 | [확정 공지](https://certi.kidi.or.kr:10443/exam/exam-guide/notice/view/3047) · [자료실](https://certi.kidi.or.kr:10443/exam/library/past-list/view/3043) | 이론 32번 전항 인정 |
+
+### 대조 방법과 차이
+
+- 제37~40회 XLS는 서로 다른 두 판독기로 확인하고 제41~49회 PDF는 원본의 문항 번호 및 오른쪽 세 열을 추출했다. 제48·49회는 확정 공지의 별도 첨부 PDF도 대조했다. 제37~46회 [공개 사본](https://allaboutwealth.tistory.com/769?category=504368)과 대조할 때 같은 파일을 재게시한 경우에는 별개의 판정으로 세지 않았다.
+- 제37회는 쉼표가 없는 복수 답안도 [다른 사본](https://body-adjuster.tistory.com/78)과 대조했다. 제44회 보험업법 13번은 원본의 ‘3.4’와 [변경 공지 사본](https://m.ddookddak-actuary.com/files/upload/2021/05/765f26bc96c20abf83dc7b3736a79d08.jpg)을 함께 확인해 ③·④로 기록했다. 제45회 [사본](https://m.ddookddak-actuary.com/index.php?bcode=notice&bmode=bbs_read&idx=3490&page=4&stw=147)은 첨부 파일명에 ‘가답안’이 있으나 PDF 본문과 [변경 공지](https://m.ddookddak-actuary.com/files/upload/2022/05/3c1075e53d6e2d67bda1e12e5c15fb6f.png)의 두 문항 모두 자료실 확정표와 일치한다.
+- 시험지의 회차와 연도, 과목명, 40개 번호, 앱의 PDF 해시를 확인했다. 제41~49회 보험개발원 PDF 27개는 앱 시험지와 바이트 단위로 일치했다. 제37~40회는 HWP와 앱 PDF에서 한글·영문·보기 기호를 비교했다. 제39회 보험업법과 제40회 이론은 표를 읽어 내는 순서가 달랐다. 숫자·수식·배치 전체를 검증한 결과로 확대하지 않는다.
+- **제39회 이론 40번**은 자료실 HWP 본문이 ③에서 끝난다. 앱의 PDF와 공개 HWP 사본에는 ③ 500억 원, ④ 600억 원이 있다. 두 HWP의 본문 텍스트에서 이 부분만 달랐다. 보험개발원 확정표는 ③이며, 앱에 본문 차이를 안내한다.
+- `scripts/check.ts`는 원본 표에서 산출한 SHA-256과 앱의 정답을 비교한다. 회차 오름차순으로 보험업법·보험계약법·손해사정이론 각 40개 답을 `|`로 연결하고 과목마다 LF를 붙인다. 복수 답은 쉼표로 구분한다. 제48회 이론 37번은 해시 비교에만 원표의 ①을 넣고, 실제 채점 제외 여부를 별도 검사한다. 기존 선택 번호를 유지하고 새 정답 기준으로 다시 계산한다.
+
+## 이전 공개 사본 검토 기록
+
+아래는 원서버 첨부를 확보하기 전의 검토 이력이다. 제37~49회 원본 확보 및 채점 범위는 위 기록이 최신이다.
 
 2026년 12월 12일 한국 기준. 제48회(2025년)와 제49회(2026년)의 3과목을 각각 40문항씩 대조했다.
 

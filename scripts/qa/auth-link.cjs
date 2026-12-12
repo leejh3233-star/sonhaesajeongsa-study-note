@@ -5,7 +5,9 @@ const path = require('node:path')
 const {createHash, randomUUID} = require('node:crypto')
 const {chromium} = require('playwright')
 const dist = path.resolve(__dirname,'../../dist')
-const home = 'http://127.0.0.1:43211'
+const localHome = 'http://127.0.0.1:43211'
+// 실제 운영 주소는 붙여 넣는 문자열로만 쓴다. 문서와 인증 응답은 모두 가로챈다.
+const production = 'https://sonhaesajeongsa-study-note.vercel.app'
 const email = 'qa-link@example.invalid'
 const draft = 'sonhae-study:v2:신체:second:draft'
 const localAnswer = '기존 답안 보존 확인'
@@ -25,6 +27,7 @@ function mockSession(email){
 
 function mock(state){
   return async route=>{
+    const {home}=state
     const req=route.request(), url=new URL(req.url()), method=req.method()
     const headers={'access-control-allow-origin':home,'access-control-allow-methods':'GET,POST,OPTIONS',
       'access-control-allow-headers':req.headers()['access-control-request-headers']||'*'}
@@ -45,15 +48,20 @@ function mock(state){
         if(file.startsWith(dist+path.sep)&&fs.statSync(file,{throwIfNoEntry:false})?.isFile())
           return route.fulfill({path:file})
       }
+      assert(url.protocol==='https:'&&url.hostname.endsWith('.supabase.co'))
       if(method==='OPTIONS')return route.fulfill({status:204,headers})
       if(method==='POST'&&url.pathname==='/auth/v1/otp'){
         const body=req.postDataJSON()
-        assert(body.email===email&&body.code_challenge_method==='s256'&&body.code_challenge)
-        assert(url.protocol==='https:'&&url.hostname.endsWith('.supabase.co'))
+        assert(body.email===email&&body.create_user===true&&body.code_challenge_method==='s256'&&body.code_challenge)
+        state.requests++
+        if(state.failMail)return send({error_code:state.failMail,msg:'TEST_MESSAGE_NOT_FOR_DISPLAY'},
+          state.failMail==='email_address_not_authorized'?403:state.failMail==='unexpected_failure'?500:429)
         state.project=url.origin
         state.challenge=body.code_challenge
         state.callback=new URL(url.searchParams.get('redirect_to'))
-        assert(state.callback.origin===home)
+        assert(state.callback.origin===home&&state.callback.pathname==='/'&&!state.callback.hash)
+        assert(!state.callback.username&&!state.callback.password)
+        assert([...state.callback.searchParams.keys()].every(key=>key==='sb_flow_id'))
         state.callback.searchParams.set('code',state.code)
         return send({})
       }
@@ -95,11 +103,11 @@ function mock(state){
   }
 }
 
-async function device(browser,width){
+async function device(browser,width,home=localHome){
   const mobile=width===320
   const ctx=await browser.newContext({viewport:{width,height:mobile?680:900},isMobile:mobile,hasTouch:mobile,
     serviceWorkers:'block',locale:'ko-KR',timezoneId:'Asia/Seoul',reducedMotion:'reduce'})
-  const state={failures:[],code:randomUUID(),token:'pkce_'+randomUUID().replaceAll('-',''),exchanged:0,verified:0,saved:false}
+  const state={home,failures:[],code:randomUUID(),token:'pkce_'+randomUUID().replaceAll('-',''),requests:0,exchanged:0,verified:0,saved:false}
   ctx.setDefaultTimeout(8000)
   await ctx.route('**/*',mock(state))
   await ctx.routeWebSocket('**/*',ws=>{state.failures.push('예상하지 않은 소켓');return ws.close()})
@@ -118,11 +126,16 @@ async function device(browser,width){
 }
 
 async function request({p,state}){
-  await p.goto(home+'/#'+encodeURIComponent('신체'))
+  await p.goto(state.home+'/#'+encodeURIComponent('신체'))
   await button(p,'기기 연동').click()
+  await button(p,'이메일 링크로 로그인').click()
+  assert.match(await check({p,state}),/박손사와 같은 이메일/)
   await p.locator('#sync-email').fill(email)
   await button(p,'인증 메일 받기').click()
+  if(state.failMail)return
   await p.locator('#sync-code').waitFor()
+  assert.match(await check({p,state}),/인증 대기.*요청/)
+  await p.getByText(/받은편지함에 없다면.*스팸함/).waitFor()
   assert(state.callback)
 }
 
@@ -145,10 +158,22 @@ async function paste(p,value){
   await button(p,'인증하고 연결').click()
 }
 
+async function rejected({p,state},value,message='인증 주소를 확인하세요'){
+  await paste(p,value)
+  await p.locator('dialog[open] [role=status]').filter({hasText:message}).waitFor()
+  assert(await p.locator('#sync-code').inputValue()==='')
+  await check({p,state})
+  assert(new URL(p.url()).origin===state.home)
+  assert(state.requests===1&&state.exchanged===0&&state.verified===0&&!state.saved&&!state.session)
+  assert(await p.evaluate(mail=>localStorage.getItem('sonhae:study221-pending')===mail&&
+    !localStorage.getItem('sonhae:study221-linked'),email))
+}
+
 async function successful({p,state},method='pkce'){
   await button(p,'지금 동기화').waitFor()
   await p.locator('dialog[open]').filter({hasText:'마지막 동기화'}).waitFor()
   assert((await check({p,state})).includes(email))
+  assert(await p.evaluate(()=>!localStorage.getItem('sonhae:study221-pending')&&!localStorage.getItem('sonhae:study221-requested')))
   assert(state.saved&&state.exchanged===Number(method==='pkce')&&state.verified===Number(method==='link'))
   await p.reload()
   await button(p,'기기 연동').click()
@@ -158,11 +183,73 @@ async function successful({p,state},method='pkce'){
 }
 
 async function runCase(browser,width,scenario){
-  const original=await device(browser,width)
+  const home=scenario==='미리보기에서 운영 주소 거부'?'https://preview.example.invalid'
+    :scenario==='운영 주소 복구'&&width===1280?'http://localhost:43211':localHome
+  const original=await device(browser,width,home)
   const {p,state}=original
   try{
+    if(scenario==='발송 주소 제한')state.failMail='email_address_not_authorized'
+    if(scenario==='발신 서버 오류')state.failMail='unexpected_failure'
+    if(scenario==='첫 요청 발송 한도')state.failMail='over_email_send_rate_limit'
     await request(original)
-    if(scenario==='다른 브라우저'){
+    if(scenario==='발신 서버 오류'){
+      await p.locator('dialog[open] [role=status]').filter({hasText:'SMTP 연결 상태'}).waitFor()
+      assert.doesNotMatch(await check(original),/재시도 권장|요청 한도/)
+      assert.equal(state.requests,1)
+      assert(!await p.locator('#sync-code').isVisible()&&!state.saved)
+    }else if(scenario==='첫 요청 발송 한도'){
+      await p.locator('dialog[open] [role=status]').filter({hasText:'발송 요청 한도'}).waitFor()
+      assert.match(await check(original),/재시도 권장/)
+      await p.reload()
+      await button(p,'기기 연동').click()
+      await button(p,'이메일 링크로 로그인').click()
+      assert(await p.getByRole('button',{name:/인증 메일 받기 ·/}).isDisabled())
+      assert.match(await check(original),/모든 사용자가 시간당 30통/)
+      assert.match(await check(original),/재요청 대기 60초/)
+      assert(!await p.locator('#sync-code').isVisible() && state.requests===1)
+    }else if(scenario==='발송 주소 제한'){
+      await p.locator('dialog[open] [role=status]').filter({hasText:'프로젝트 팀'}).waitFor()
+      assert(await p.evaluate(()=>!localStorage.getItem('sonhae:study221-pending')&&!localStorage.getItem('sonhae:study221-requested')))
+      assert(!await p.locator('#sync-code').isVisible())
+      await p.getByText('인증 메일이 오지 않나요?',{exact:true}).click()
+      assert.match(await check(original),/학습 기록 백업/)
+      assert(state.requests===1&&!state.saved)
+    }else if(scenario==='다시 받기'||scenario==='재요청 제한'){
+      const retry=p.getByRole('button',{name:/인증 메일 다시 받기/})
+      assert(await retry.isDisabled())
+      const previous=state.challenge
+      await p.reload()
+      assert.match(await button(p,'기기 연동').innerText(),/인증 대기/)
+      await button(p,'기기 연동').click()
+      assert(await retry.isDisabled())
+      assert.equal(state.requests,1)
+      await p.evaluate(()=>localStorage.setItem('sonhae:study221-requested',String(Date.now()-61000)))
+      await p.reload()
+      await button(p,'기기 연동').click()
+      if(scenario==='재요청 제한')state.failMail='over_email_send_rate_limit'
+      await retry.click()
+      if(state.failMail){
+        await p.locator('dialog[open] [role=status]').filter({hasText:'요청 한도'}).waitFor()
+        assert.match(await check(original),/재시도 권장/)
+        assert(await retry.isDisabled()&&await p.locator('#sync-code').isEnabled())
+      }
+      else await p.getByRole('button',{name:/인증 메일 다시 받기 ·/}).waitFor()
+      assert.equal(state.requests,2)
+      assert((previous===state.challenge)===!!state.failMail)
+      await check(original)
+      await p.goto(state.callback.href)
+      await successful(original)
+    }else if(scenario==='다른 탭에서 변경'){
+      const next=await original.ctx.newPage()
+      await next.goto(home)
+      await button(next,'기기 연동').click()
+      await p.locator('#sync-code').fill('123456')
+      await button(next,'이메일 변경').click()
+      await button(p,'인증 메일 받기').waitFor()
+      assert(!await p.locator('#sync-code').isVisible())
+      assert(state.requests===1&&!state.saved)
+      await check(original)
+    }else if(scenario==='다른 브라우저'){
       const other=await device(browser,width===320?1280:320)
       try{
         other.state.code=state.code
@@ -188,22 +275,50 @@ async function runCase(browser,width,scenario){
       await p.goto(target.href)
       assert.match(await check(original),/만료|이미 사용/)
       assert(state.exchanged===0&&!state.saved)
+    }else if(scenario==='운영 주소 복구'){
+      assert.match(await check(original),/운영 앱이 열리면/)
+      const callback=production+'/?code='+state.code
+      // 다른 요청의 흐름 ID가 붙으면 현재 브라우저의 기본 검증값을 대신 쓰지 않는다.
+      await rejected(original,callback+'&sb_flow_id='+randomUUID(),'인증을 요청한 창을 찾지 못했어요')
+      await paste(p,callback)
+      await successful(original)
+      assert(new URL(p.url()).origin===home&&state.requests===1)
+    }else if(scenario==='미리보기에서 운영 주소 거부'){
+      assert.doesNotMatch(await check(original),/운영 앱이 열리면/)
+      await rejected(original,production+'/?code='+state.code)
     }else if(scenario==='외부 링크 거부'){
+      const returned='/?code='+state.code
       for(const invalid of [
+        production+'.example.invalid'+returned,
+        production+'@example.invalid'+returned,
+        production.replace('https://','https://invalid@')+returned,
+        production.replace('https:','http:')+returned,
+        production.replace('.vercel.app','-preview.vercel.app')+returned,
+        production+':444'+returned,
+        production+'/other'+returned,
+        production+returned+'&code='+state.code,
+        production+returned+'&sb_flow_id=short',
+        production+'/?token='+state.token+'&type=magiclink',
         'https://other.example.invalid/auth/v1/verify?type=magiclink&token='+state.token,
         'http://localhost:3000.evil.example/?code='+state.code,
         'http://localhost:3000@evil.example/?code='+state.code,
         'http://localhost.evil.example:3000/?code='+state.code,
         'http://localhost:3000/?code=not-a-code'
       ]){
-        await paste(p,invalid)
-        await p.locator('dialog[open] [role=status]').filter({hasText:/링크|주소|인증/}).waitFor()
-        await check(original)
-        assert(state.exchanged===0&&state.verified===0&&!state.saved)
+        await rejected(original,invalid)
       }
     }else if(scenario==='메일 원본 링크'){
+      await rejected(original,'http://localhost:3000/?error=access_denied&error_code=otp_expired','만료')
       await paste(p,state.project+'/auth/v1/verify?token='+state.token+'&type=magiclink')
       await successful(original,'link')
+    }else if(scenario==='이전 계정 보호'){
+      const owner=randomUUID()
+      await p.evaluate(value=>localStorage.setItem('sonhae:study221-owner',value),owner)
+      await paste(p,state.callback.href)
+      await p.locator('dialog[open] [role=status]').filter({hasText:'다른 계정'}).waitFor()
+      assert(await p.evaluate(value=>localStorage.getItem('sonhae:study221-owner')===value&&!localStorage.getItem('sonhae:study221-linked'),owner))
+      assert(state.exchanged===1&&!state.saved&&!state.session)
+      await check(original)
     }else if(scenario==='로컬 주소 복구'||scenario==='이메일 불일치'){
       state.mismatch=scenario==='이메일 불일치'
       await paste(p,'http://localhost:3000/?code='+state.code)
@@ -237,7 +352,9 @@ async function run(){
   try{
     await Promise.all([320,1280].map(async width=>{
       for(const scenario of ['원래 브라우저','메일 원본 링크','외부 링크 거부','로컬 주소 복구',
-        '이메일 불일치','다른 브라우저','만료 쿼리','만료 해시','교환 실패']){
+        '운영 주소 복구','미리보기에서 운영 주소 거부',
+        '이메일 불일치','다른 브라우저','만료 쿼리','만료 해시','교환 실패',
+        '발송 주소 제한','발신 서버 오류','첫 요청 발송 한도','다시 받기','재요청 제한','다른 탭에서 변경','이전 계정 보호']){
         try{await runCase(browser,width,scenario)}
         catch(e){
           console.error('FAIL',width,scenario,e.name,e.stack?.split('\n').find(line=>line.includes('auth-link.cjs:'))?.trim())

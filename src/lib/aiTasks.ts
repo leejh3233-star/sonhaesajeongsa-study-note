@@ -2,6 +2,7 @@ import { courseName, TRACK, eligible, SUBJECTS, type CourseSubject } from "../co
 import { TERMS } from "./catalog";
 import { EXAM_QUESTIONS, isConceptPractice } from "./questions";
 import { callAi, type AiTask } from "./ai";
+import {answerStyle, essayRule, ruleFor, ruleInstruction, hasUnsupportedClaim, reviewError} from "./verifiedRules";
 import {
   getCachedBreakdown,
   saveBreakdown,
@@ -219,6 +220,7 @@ export async function breakdownQuestionText(
     )}`,
     [
       courseInstruction(question.subject),
+      ruleInstruction(ruleFor({stage:1,year:question.year,subject:question.subject,number:question.no})),
       EASY_STYLE,
       "partEasy에는 문제 원문 조각 번호 순서대로, 각 조각만 쉬운 말로 바꿔 넣으세요. 화면에서 원문 조각 바로 아래에 그 쉬운 말이 나옵니다. 나중에 원문만 봐도 쉬운 뜻이 떠오르는 게 목표예요.",
       "choices는 보기 ①②③④ 순서대로, easy에는 그 보기만 쉬운 말로 바꾸세요.",
@@ -232,6 +234,7 @@ export async function breakdownQuestionText(
     },
     (r) => r.partEasy,
   );
+  if(hasUnsupportedClaim(gen))throw Error(reviewError);
   const breakdown = assembleBreakdown(gen, segments, question.choices);
   saveBreakdown(questionId, breakdown);
   return { breakdown, cached: false };
@@ -260,6 +263,8 @@ export async function gradeEssay(args: {
       "계산이 있으면 전제, 산식, 숫자·단위, 중간 계산과 결론을 각각 확인하세요. 문제에서 준 가정을 일반 규칙으로 단정하지 마세요.",
       "답안에 없는 내용을 잘 썼다고 하지 마세요. 틀린 숫자·요건은 wrong에 바른 내용과 함께 적으세요. 확실하지 않은 법령·약관 내용은 단정하지 말고 확인이 필요하다고 적으세요.",
       "modelAnswer는 실제 답안지에 쓸 수 있는 약술 답안으로, 목차 번호(Ⅰ. Ⅱ. 1. 2.)를 붙이고 핵심을 빠짐없이 담되 장황하지 않게 쓰세요. 각 목차는 줄을 바꾸어 쓰고, 한 목차는 한두 문단으로 짧게 나누세요.",
+      answerStyle,
+      ruleInstruction(essayRule(args.subject,args.topic)),
       "설명은 쉬운 말로 하되, 시험 용어는 정확한 용어를 그대로 쓰세요.",
     ].join("\n"),
     prompt: `다음은 ${TRACK}손해사정사 2차시험 ${args.subject} 과목 약술 연습 답안이에요.\n\n[주제] ${args.topic}${args.prompt ? `\n[문제] ${args.prompt}` : ""}\n\n[수험생 답안]\n${answer}${glossaryFor(`${answer} ${args.topic}`, args.subject, 10)}`,
@@ -269,6 +274,7 @@ export async function gradeEssay(args: {
     throw new Error("첨삭 결과를 읽지 못했어요. 다시 눌러 주세요.");
   }
   const parsed: EssayFeedback = feedback.data;
+  if(hasUnsupportedClaim(parsed)) throw Error(reviewError);
   return saveSecondAttempt({
     subject: args.subject,
     topic: args.topic,

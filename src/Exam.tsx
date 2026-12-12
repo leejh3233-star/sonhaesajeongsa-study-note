@@ -1,4 +1,6 @@
 import {PlainMeaning} from "./components/PlainMeaning"
+import {RuleNote} from "./components/RuleNote"
+import {ruleFor} from "./lib/verifiedRules"
 import { AllAcceptedNote, ConceptNote, correctionNotes } from "./components/FirstAnswer";
 import { FirstSession } from "./components/FirstSession";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -428,6 +430,7 @@ export function Exam({
   const currentCorrect = current ? correctOf(current) : null;
   const practice = current ? isConceptPractice(current.id) : false;
   const currentBreakdown = current && !practice ? breakdowns[current.id] : undefined;
+  const review = current && ruleFor({stage:1,year:current.round+1977,subject:current.subject,number:current.no});
 
   return (
     <section aria-label="기출 분해" className="mt-6">
@@ -728,6 +731,7 @@ export function Exam({
               </p>
             )}
 
+            {review && (currentBreakdown || currentPicked!==null) && <RuleNote note={review}/>}
             {!practice && <button
               type="button"
               disabled={pendingIds.has(current.id)}

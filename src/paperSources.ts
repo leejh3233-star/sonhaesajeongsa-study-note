@@ -155,3 +155,26 @@ export const paperSources: Readonly<Record<string,string>> = {
   "fee412173a285c31200dc3c249a890c035c61888ea4a0a282b201280575c9118": "https://pub-20e795e7fcc647eda231de8418f164b2.r2.dev/2nd/2025%EB%85%84_48%ED%9A%8C_2%EC%B0%A8_%EC%9E%AC%EB%AC%BC_%ED%95%B4%EC%83%81%EB%B3%B4%ED%97%98.pdf",
   "fef78aa5c54f9987654fd3fe927cb9b86668ed1e02a0a96b7cfe56753124d243": "https://pub-20e795e7fcc647eda231de8418f164b2.r2.dev/2nd/2019%EB%85%84_42%ED%9A%8C_2%EC%B0%A8_%EC%9E%AC%EB%AC%BC_%EC%B1%85%EC%9E%84%ED%99%94%EC%9E%AC%EA%B8%B0%EC%88%A0.pdf"
 }
+
+// 보험개발원 공지의 첨부 ZIP에서 확인한 PDF 2개. 구간은 ZIP 내 deflate 데이터의 [시작, 끝)이다.
+// 공지의 첨부파일이 바뀌면 ZIP과 PDF의 SHA-256, 구간, 크기를 모두 다시 확인해야 한다.
+const attachment = (name:string) => {
+  const file=encodeURIComponent(name)
+  return "https://certi.kidi.or.kr:10443/file/static/download/"+file+"/"+file
+}
+export const paperArchives: Readonly<Record<string,{
+  url:string; sha:string; size:number; start:number; end:number; pdfSize:number
+}>> = {
+  // https://certi.kidi.or.kr:10443/exam/library/past-list/view/2543 — 차량/자보 대물.pdf
+  "66cf77135b35d60385ff05be2f4e122522d05ebcb989920bf414ad42a15eca05": {
+    url:attachment("39_2.손해사정사.zip"),
+    sha:"15d906da355da77ad3c9427582b5cdd0e1f9e5c1c847a8df9de826cf02cedfe0",
+    size:1095296, start:78807, end:160081, pdfSize:110889
+  },
+  // https://certi.kidi.or.kr:10443/exam/library/past-list/view/2612 — 손해사정사/41회_2차시험_(차량)구조정비(대물).pdf
+  "07daf929f53e97f579cf5db8df0c139b85415a7dd31c3a6fd2f84c7388bba3ec": {
+    url:attachment("41회 보험전문인 2차시험 기출문제.zip"),
+    sha:"ffccf85f8507b92d6dcee3480fa6293c5240fe2ed065bfbff779f3cd610a3b21",
+    size:1157764, start:1058747, end:1103747, pdfSize:59899
+  }
+}

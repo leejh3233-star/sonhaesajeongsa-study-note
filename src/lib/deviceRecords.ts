@@ -1,5 +1,5 @@
 import {backupStore as store} from '../components/StudyBackup'
-import {tracks, type Track} from '../course'
+import {courseName, tracks, type Track} from '../course'
 
 type Backup = ReturnType<typeof store.collect>
 type Value = string | number | Record<string, unknown>
@@ -108,26 +108,39 @@ function family(course:Course,id:string) {
   return [course.get(custom)?.rows.get(id),course.get(progress)?.rows.get(key),course.get('review')?.rows.get(key)]
 }
 
-export function mergeSync(remote:string,base:string|null,preferRemote=false):{changed:boolean;conflicts:number} {
+function groupLabel(name:string) {
+  if(name===custom)return '내 용어'
+  if(name===time)return '학습 시간'
+  if(name==='review'||name.endsWith(':review'))return '복습'
+  if(name.startsWith('first:')||name.startsWith('papers:')||name==='store:exam-attempts')return '기출 응답'
+  if(name.startsWith('store:'))return '학습 진도'
+  if(name.startsWith('game:'))return '게임 기록'
+  return '약술 답안'
+}
+
+export function mergeSync(remote:string,base:string|null,preferRemote=false) {
   const incoming = clean(decode(remote))
   const ancestor = base === null ? undefined : clean(decode(base))
   const raw = new Map<string,string>()
   const current = store.collect(raw)
   const local = clean(unpack(current))
   let conflicts = 0
+  const groups=new Map<string,number>()
   for (const [track,left] of local) {
     const right = incoming.get(track)!, old = ancestor?.get(track) ?? new Map<string,Group>()
-    function pick(l:unknown,r:unknown,b:unknown) {
+    function pick(l:unknown,r:unknown,b:unknown,name:string) {
       if (same(l,r) || same(r,b)) return left
       if (same(l,b)) return right
       conflicts++
+      const label=courseName(track)+' · '+groupLabel(name)
+      groups.set(label,(groups.get(label)??0)+1)
       return preferRemote ? right : left
     }
     // 서로 다른 용어가 같은 번호를 쓸 때, 삭제와 진도 변경이 겹칠 때는 세 행을 함께 선택한다.
     const owner = new Map<string,Course>()
     for (const id of union(left.get(custom)?.rows,right.get(custom)?.rows)) {
       const l = family(left,id), r = family(right,id)
-      if (!same(l[0],r[0])) owner.set('custom-'+id,pick(l,r,family(old,id)))
+      if (!same(l[0],r[0])) owner.set('custom-'+id,pick(l,r,family(old,id),custom))
     }
     for (const name of union(left,right)) {
       const a = left.get(name), b = right.get(name)
@@ -143,12 +156,12 @@ export function mergeSync(remote:string,base:string|null,preferRemote=false):{ch
         } else if (name.startsWith('game:best-') && typeof l === 'number' && typeof r === 'number') {
           result = Math.max(l,r)
         } else {
-          result = pick(l,r,old.get(name)?.rows.get(id)) === left ? l : r
+          result = pick(l,r,old.get(name)?.rows.get(id),name) === left ? l : r
         }
         if (result !== undefined) rows.set(id,result)
       }
       left.set(name,{kind:(a ?? b)!.kind,rows})
     }
   }
-  return {changed:write(local,current,raw),conflicts}
+  return {changed:write(local,current,raw),conflicts,groups}
 }

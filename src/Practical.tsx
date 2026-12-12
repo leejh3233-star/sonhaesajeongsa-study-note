@@ -5,7 +5,9 @@ import {api} from './api'
 import {FIELDS} from './fields'
 import {useJobs} from './jobs'
 import {getActiveKey, isFileMode, OFFLINE_AI_MESSAGE} from './lib/ai'
-import {splitModelAnswer} from './lib/text'
+import {AnswerText} from './components/AnswerText'
+import {RuleNote} from './components/RuleNote'
+import {essayRule,reviewError} from './lib/verifiedRules'
 import {isBoolean, isFiniteNumber, isOneOf, isString, isStringArray, usePersistentState} from './persist'
 
 import writing from './writing.json'
@@ -311,8 +313,8 @@ function Essay({subject,topic,id,onNotice}:Notebook&Props) {
       await jobs.start({kind:'essay',tab:'second',label},()=>api.gradeSecondEssay({subject,topic:title,prompt,answer:draft}))
       await client.invalidateQueries({queryKey:['second-attempts']})
       onNotice(title+' 첨삭을 마쳤어요. 아래 기록을 확인하세요.')
-    }catch{
-      onNotice('첨삭하지 못했어요. 설정의 API 연결과 답안 길이를 확인해 주세요.')
+    }catch(error){
+      onNotice(error instanceof Error && error.message===reviewError?reviewError:'첨삭하지 못했어요. 설정의 API 연결과 답안 길이를 확인해 주세요.')
     }finally{setBusy(false)}
   }
   return <div className="space-y-3">
@@ -340,7 +342,7 @@ function Essay({subject,topic,id,onNotice}:Notebook&Props) {
 
 function History({subject,onNotice}:{subject:string;onNotice:Props['onNotice']}){
   const [font,setFont]=usePersistentState<string>(key+'font','보통',isOneOf('보통','크게','아주 크게'))
-  const size = font==='보통'?'text-[15px] leading-[1.9]':font==='크게'?'text-[18px] leading-[2]':'text-[21px] leading-[2.1]'
+  const size = 'essayReading '+(font==='크게'?'larger':font==='아주 크게'?'largest':'')
   const client=useQueryClient()
   const attempts=useQuery({queryKey:['second-attempts'],queryFn:()=>api.listSecondAttempts({})})
   const rows=attempts.data?.attempts.filter(a=>a.subject===subject)??[]
@@ -349,7 +351,7 @@ function History({subject,onNotice}:{subject:string;onNotice:Props['onNotice']})
   return <section className={panel+' space-y-3'} aria-label="약술 첨삭 기록">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-black">첨삭 기록 · {rows.length}</h3>
-      <div role="group" aria-label="첨삭 글자 크기" className="flex gap-1">
+      <div role="group" aria-label="첨삭 글자 크기" className="flex flex-wrap gap-1">
         {['보통','크게','아주 크게'].map(s=><button key={s} type="button" className={button(s===font)}
           aria-pressed={s===font} onClick={()=>setFont(s)}>{s}</button>)}
       </div>
@@ -364,9 +366,10 @@ function History({subject,onNotice}:{subject:string;onNotice:Props['onNotice']})
         <details><summary className="cursor-pointer font-bold">문제와 내 답안</summary><p>{a.prompt}</p><p className="whitespace-pre-wrap">{a.answer}</p></details>
         {([['잘한 점',a.feedback.strengths],['빠진 쟁점',a.feedback.missing],['고칠 부분',a.feedback.wrong],['모범 목차',a.feedback.modelOutline]] as const)
           .map(([heading,items])=>items.length?<div key={heading}><h4 className="font-black">{heading}</h4><ol className="ml-5 list-decimal">{items.map((s,i)=><li key={i}>{s}</li>)}</ol></div>:null)}
+        <RuleNote note={essayRule(a.subject,a.topic)}/>
         <h4 className="font-black">AI 모범 답안 예시</h4>
         <div className="space-y-3 whitespace-pre-wrap rounded-xl bg-[var(--surface2)] p-3">
-          {splitModelAnswer(a.feedback.modelAnswer,a.feedback.modelOutline).map((p,i)=><p key={i} className={p.heading?'font-black':''}>{p.text}</p>)}
+          <AnswerText text={a.feedback.modelAnswer} outline={a.feedback.modelOutline}/>
         </div>
         <p className="font-bold text-[var(--accent)]">다음 연습 · {a.feedback.nextDrill}</p>
       </div>

@@ -1,38 +1,57 @@
-import { useState } from "react";
+import { useId, useRef, useState, useEffect } from "react";
 import { paperSolutions, relatedExamples, writingSteps } from "../lib/paperExamples";
 import { PaperExplanation } from "./PaperExplanation";
+import { referenceLinks, referenceWarnings } from "../lib/secondReferences";
+import { AnswerText } from "./AnswerText";
+import "./answer.css";
 
 type Paper = {id:string; subject:string; year:number; number:number; topic:string; group:string; skill:string};
 const subhead = "font-black text-[var(--accent)]";
 const muted = "text-sm text-[var(--dim)]";
 
-export function SecondAnswer({paper}: {paper:Paper}) {
-  const [open,setOpen] = useState(false);
+export function SecondAnswer({paper, initiallyOpen=false}: {paper:Paper; initiallyOpen?:boolean}) {
+  const [open,setOpen] = useState(initiallyOpen);
+  const ref = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  useEffect(()=>{
+    if(!initiallyOpen)return;
+    ref.current?.querySelector("button")?.focus({preventScroll:true});
+    ref.current?.scrollIntoView({block:"start"});
+  },[initiallyOpen]);
   const solution = paperSolutions[paper.id];
   const examples = open ? relatedExamples(paper) : [];
-  return <div className="mt-3 min-w-0 [overflow-wrap:anywhere]">
-    <button type="button" aria-expanded={open}
+  const links = referenceLinks(paper.id);
+  return <div ref={ref} className="answerPanel mt-3 min-w-0 [overflow-wrap:anywhere]">
+    <button type="button" aria-expanded={open} aria-controls={open?panelId:undefined}
       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[var(--tint)] px-3 py-2 font-black text-[var(--accent)]"
       onClick={() => setOpen(!open)}>
       {open ? "답안·해설 닫기" : "답안·해설 보기"}
       <span aria-hidden="true">{open ? "▲" : "▼"}</span>
     </button>
-    {open && <section aria-label="2차 답안·해설" className="mt-2 space-y-4 rounded-xl border border-[var(--border)] p-3">
+    {open && <section id={panelId} aria-label="2차 답안·해설" className="mt-2 space-y-4 rounded-xl border border-[var(--border)] p-3">
       <div>
         <div className={muted}>{paper.year}년 · {paper.subject} {paper.number}번 · {paper.skill}</div>
         <h4 className="mt-1 font-black">{paper.topic}</h4>
       </div>
-      {solution ? <div className="space-y-2">
+      {solution && <div className="space-y-2">
         <h4 className={subhead}>학습용 예시 답안</h4>
-        <p className="whitespace-pre-line rounded-xl bg-[var(--tint)] p-3 font-bold">{solution.answer}</p>
+        <div className="rounded-xl bg-[var(--tint)] p-3"><AnswerText text={solution.answer}/></div>
         <h4 className={subhead}>해설</h4>
-        <p className="whitespace-pre-line">{solution.explanation}</p>
+        <AnswerText text={solution.explanation}/>
         <a className="inline-block py-1 text-sm font-bold text-[var(--accent)] underline underline-offset-4"
           href={solution.url} target="_blank" rel="noopener noreferrer">근거 · {solution.source} ↗</a>
         <div className={muted}>기출 원문과 참고 자료를 대조해 만든 연습용 풀이예요. 공식 답안과 채점 기준은 제공하지 않아요.</div>
-      </div> : <div className={muted}>
-        이 문항의 검토된 예시 답안은 아직 없어요. 아래 작성 순서와 문제의 조건을 대조해 보세요.
       </div>}
+      <div className="space-y-2">
+        <h4 className={subhead}>기출콕 답안·해설</h4>
+        <div className={muted}>민간 학습 자료예요. {links.length>1?"이 문제를 여러 항목으로 나눠 놓았어요. ":""}외부 사이트의 번호는 시험지와 다를 수 있어요.</div>
+        {referenceWarnings[paper.id] && <p className="font-bold">{referenceWarnings[paper.id]}</p>}
+        <div className="sourceLinks">{links.map(({number,url},i)=>
+          <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+            {links.length===1?"이 문제의 해설":(i+1)+"번째 해설"} · {number}번 ↗
+          </a>)}</div>
+      </div>
+      <PaperExplanation stage={2} subject={paper.subject} year={paper.year} number={paper.number}/>
       <div>
         <h4 className={subhead}>답안 작성 순서</h4>
         <ol className="mt-1 list-decimal space-y-1.5 pl-5 marker:font-bold">
@@ -49,7 +68,6 @@ export function SecondAnswer({paper}: {paper:Paper}) {
           </div>
         </details>)}
       </div>}
-      <PaperExplanation stage={2} subject={paper.subject} year={paper.year} number={paper.number}/>
     </section>}
   </div>;
 }

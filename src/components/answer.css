@@ -1,0 +1,49 @@
+.paperEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px;
+}
+.answerLink, .sourceLinks a {
+  color: var(--accent);
+  font-weight: 750;
+  background: var(--tint);
+  padding: 10px 12px;
+  border-radius: 10px;
+  min-height: 44px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.answerLink span { display:block; font-size:14px; font-weight:550; }
+.sourceLinks { display:flex; gap:8px; flex-wrap:wrap; }
+.sourceLinks a { text-decoration:underline; text-underline-offset:4px; font-size:16px; }
+.answerText { min-width:0; max-width:38em; }
+/* 공통 읽기 규칙의 복합 :is()보다 첨삭 크기를 우선한다. */
+:root[data-read-size] main .answerText p,
+:root[data-read-size] main section[aria-label="약술 첨삭 기록"] p.essayReading,
+:root[data-read-size] main section[aria-label="약술 첨삭 기록"] .essayReading :is(p,li) {
+  font-size:calc(var(--read-body) + var(--extra-size, 0px));
+  line-height:var(--read-line);
+  word-break:keep-all;
+  word-spacing:.045em;
+  overflow-wrap:anywhere;
+  text-align:start;
+  font-variant-numeric:tabular-nums;
+}
+.essayReading.larger { --extra-size:2px; }
+.essayReading.largest { --extra-size:4px; }
+.answerText p + p { margin-top:.75em; }
+.answerText .answerHeading, .answerNumber { color:var(--accent); font-weight:850; }
+.answerText p.answerHeading + p { margin-top:.25em; }
+.answerMath { border-inline-start:3px solid var(--accent); padding-inline-start:.6em; }
+.reviewNote { border-inline-start:3px solid var(--accent); padding-inline-start:12px; }
+.reviewNote h4 { font-weight:800; color:var(--accent); }
+.reviewNote a { display:inline-block; text-underline-offset:4px; text-decoration:underline; color:var(--accent); padding-block:8px; }
+.answerPanel { scroll-margin-top:8rem; }
+.answerPanel h4 { word-break:keep-all; overflow-wrap:anywhere; }
+@media (max-width: 480px) {
+  .paperEntry { grid-template-columns: minmax(0,1fr); gap:0; padding-bottom:14px; }
+  .paperEntry .answerLink span { display:inline; margin-left:8px; }
+  .answerPanel { scroll-margin-top:11rem; }
+}

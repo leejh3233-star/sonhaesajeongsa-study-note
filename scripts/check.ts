@@ -1,6 +1,10 @@
 // Bun으로 실행한다. 사용자 데이터나 외부 서비스에 연결하지 않는다.
-import {archivedAnswer,archivedSource} from "../src/lib/answerKeys"
+import {archivedSource,firstAnswerKey,firstSources} from "../src/lib/answerKeys"
+import {createHash} from "node:crypto"
 import {paperSolutions,writingSteps} from "../src/lib/paperExamples"
+import {referenceLinks} from "../src/lib/secondReferences"
+import references from "../src/secondReferences.json"
+import {ruleFor,hasUnsupportedClaim,statusFor,reviewDate,ruleInstruction,visitAnswer,holdReason,calculationError} from "../src/lib/verifiedRules"
 import assert from "node:assert/strict"
 import {spawnSync} from "node:child_process"
 import paired from "../src/firstLook.json"
@@ -9,42 +13,131 @@ import papers from "../src/papers.json"
 import first from "../src/firstIndex.json"
 import laws from "../src/laws.json"
 import regions from "../src/examRegions.json"
-import {paperSources} from "../src/paperSources"
+import {paperArchives,paperSources} from "../src/paperSources"
 import cases from "../src/cases.json"
 import extra from "../src/extraFacts.json"
 import {EXAM_QUESTIONS, isConceptPractice, isAllAccepted} from "../src/lib/questions"
-const counts: Record<string, number[]>={공통:[248,42,0,0,39],신체:[176,16,372,48,15],재물:[30,18,400,36,18],차량:[20,12,168,24,12]}
+const counts: Record<string, number[]>={공통:[248,42,0,0,39],신체:[176,16,372,48,15],재물:[30,18,400,36,18],차량:[20,12,182,24,12]}
 const which=process.argv[2]
 if(!which){
  const unique=(a:string[])=>assert.equal(new Set(a).size,a.length)
- assert.equal(papers.length,940);unique(papers.map(p=>p.id));unique(first.map(p=>p.url))
+ assert.equal(papers.length,954);unique(papers.map(p=>p.id));unique(first.map(p=>p.url))
  assert.equal(first.length,39);assert.equal(cases.length,31);assert.equal(laws.length,62)
  unique(cases.map(c=>c.case));unique(laws.map(l=>l.title+'|'+l.article))
  for(const item of [...papers,...first,...cases,...laws,...extra])assert(['https:','http:'].includes(new URL(item.url).protocol))
- assert.equal(new Set(papers.map(p=>p.url)).size,115)
- for(const p of first.filter(p=>archivedSource(p.round))){
-  assert.equal(p.count,40)
-  for(let n=1;n<=p.count;n++)assert([1,2,3,4].includes(archivedAnswer(p.round,p.subject,n)??0))
+ assert.equal(new Set(papers.map(p=>p.url)).size,117)
+ // 보험개발원 자료실의 제37~49회 원본에서 별도로 추출한 1,560개 답의 해시.
+ const digest=createHash("sha256")
+ const totals={single:0,multiple:0,accepted:0,practice:0}
+ for(let round=37;round<=49;round++)for(const subject of ["보험업법","보험계약법","손해사정이론"]){
+  const p=first.find(p=>p.round===round&&p.subject===subject)
+  assert(p&&p.count===40&&p.year===round+1977)
+  assert(decodeURIComponent(p.url).endsWith(`/${p.year}년_${round}회_1차_${subject}.pdf`))
+  const row=[]
+  for(let n=1;n<=p.count;n++){
+   const id=`${round}-${subject}-${n}`
+   const key=firstAnswerKey(round,subject,n)
+   if(key.kind==="graded"){
+    assert(key.answers.length>=1&&key.answers.length<=3&&key.answers.every(v=>[1,2,3,4].includes(v)),id)
+    assert.deepEqual(key.answers,[...new Set(key.answers)].sort(),id)
+    totals[key.answers.length===1?"single":"multiple"]++
+    row.push(key.answers.join(","))
+   }else if(key.kind==="accepted"){
+    totals.accepted++
+    row.push("1,2,3,4")
+   }else{
+    assert.equal(key.kind,"practice",id)
+    assert.equal(id,"48-손해사정이론-37")
+    totals.practice++
+    row.push("1") // 확정표의 번호를 해시에만 포함한다. 앱에서는 개념 연습으로 유지한다.
+   }
+  }
+  if(round<=47)assert.equal(new URL(archivedSource(round)!).protocol,"https:")
+  const official=firstSources(round)
+  assert(official)
+  for(const link of Object.values(official))assert.equal(new URL(link).origin,"https://certi.kidi.or.kr:10443")
+  digest.update(row.join("|")+"\n")
  }
- assert.equal(first.filter(p=>archivedSource(p.round)).length,6)
+ assert.equal(digest.digest("hex"),"5cc87bc9c9b2428c366a00f9329aa42b8d492a5910d126b9b21c2c0a4eb414e2")
+ assert.deepEqual(totals,{single:1545,multiple:7,accepted:7,practice:1})
+ assert.deepEqual(firstAnswerKey(41,"손해사정이론",27),{kind:"graded",answers:[2,3,4]})
+ assert.deepEqual(firstAnswerKey(45,"보험업법",19),{kind:"graded",answers:[2,4]})
+ assert.equal(firstAnswerKey(45,"손해사정이론",29).kind,"accepted")
+ assert.equal(firstAnswerKey(50,"손해사정이론",1).kind,"unknown")
+ assert.equal(firstAnswerKey(37,"보험계약법",41).kind,"unknown")
+ console.log("1차 1,552문항 채점 · 복수 정답 7개 포함 · 전항 인정 7개와 개념 연습 1개 제외")
  for(const [id,example] of Object.entries(paperSolutions)){
   assert(papers.some(p=>p.id===id),id)
   assert(example.answer.trim()&&example.explanation.trim()&&example.source.trim()&&new URL(example.url).protocol==="https:",id)
  }
  for(const p of papers)assert(writingSteps(p).length>0,p.id)
+ assert.deepEqual(Object.keys(references).sort(),papers.map(p=>p.id).sort())
+ const urls:string[]=[]
+ let reviewed=0
+ for(const p of papers){
+  const links=referenceLinks(p.id)
+  assert(links.length>0,p.id)
+  for(const [i,link] of links.entries()){
+   const slug=({신체:"sinche",재물:"jaemul",차량:"chayang"} as Record<string,string>)[p.track]
+   assert(Number.isInteger(link.number)&&link.number>0&&link.number===links[0].number+i,p.id)
+   assert.equal(link.url,"https://gichulkok.com/sonhae-sajeongsa-2cha-"+slug+"/"+p.round+"/"+link.number)
+   urls.push(link.url)
+  }
+  const rule=ruleFor({...p,stage:2})
+  if(rule){
+   reviewed++
+   assert(ruleInstruction(rule).includes(reviewDate))
+   assert(rule.sources.every(([,url])=>url.startsWith("https://")))
+  }
+ }
+ unique(urls)
+ assert.equal(urls.length,1292)
+ assert.equal(createHash("sha256").update(JSON.stringify(references)).digest("hex"),"a9605c213cf496c330c2b7285d04447e0442dfc46a63a943f3509278e7c863ef")
+ assert.equal(reviewed,13)
+ const reviewedFirst=EXAM_QUESTIONS.filter(q=>ruleFor({stage:1,year:q.year,subject:q.subject,number:q.no}))
+ assert.equal(reviewedFirst.length,5)
+ const visit={stage:2,year:2026,subject:'제3보험',number:6} as const
+ assert(!holdReason(visit,{answer:visitAnswer}))
+ assert.equal(holdReason(visit,{answer:visitAnswer,explanation:"총 157,000원"}),calculationError)
+ assert.equal(holdReason(visit,{answer:visitAnswer.replace('64,000원','60,000원')}),calculationError)
+ assert.equal(statusFor(ruleFor({stage:1,subject:"보험업법",year:2025,number:14})!),"시행 예정")
+ assert(!ruleFor({stage:2,subject:"제3보험",year:2026,number:5}))
+ assert(hasUnsupportedClaim({answer:"최신 개정에 대한 검증 완료"}))
+ assert(!hasUnsupportedClaim({answer:"기출 지문의 조건에 따라 계산합니다."}))
+ assert.deepEqual(referenceLinks("재물-해상보험-40-3").map(l=>l.number),[26,27,28,29,30])
+ const pay4=80000-Math.max(80000*.2,10000)+2*(50000-Math.max(50000*.3,30000))
+ const pay5=80000-Math.max(80000*.2,80000*.4,10000)+50000-Math.max(50000*.5,50000)
+ for(const amount of [pay4,pay5,pay4+pay5])assert(paperSolutions["신체-제3보험-49-6"].answer.includes(amount.toLocaleString("en-US")+"원"))
+ console.log("2차 대문항",papers.length,"· 해설 링크",urls.length,"· 앱 수록 예시",Object.keys(paperSolutions).length,"· 시점 검토",reviewed)
  const byKey = new Map(Object.entries(regions))
  const layout = [...first.map(p=>({ ...p, stage:1 })),...papers.filter(p=>p.number===1).map(p=>({
    ...p,stage:2,count:papers.filter(q=>q.url===p.url).length
  }))]
- assert.equal(byKey.size,154);assert.equal(Object.keys(paperSources).length,154)
+ const archives:Record<string,string>={
+   "2-대물·차량-2016":"2543/66cf77135b35d60385ff05be2f4e122522d05ebcb989920bf414ad42a15eca05",
+   "2-구조·정비-2018":"2612/07daf929f53e97f579cf5db8df0c139b85415a7dd31c3a6fd2f84c7388bba3ec",
+ }
+ assert.equal(byKey.size,156);assert.equal(Object.keys(paperSources).length,154)
+ assert.equal(Object.keys(paperArchives).length,Object.keys(archives).length)
+ unique([...Object.keys(paperSources),...Object.keys(paperArchives)])
+ unique([...byKey.values()].map(p=>p.sha))
  unique(layout.map(p=>p.url))
- assert.equal(layout.reduce((sum,p)=>sum+p.count,0),2500)
+ assert.equal(layout.reduce((sum,p)=>sum+p.count,0),2514)
  for(const p of layout){
    const id=[p.stage,p.subject,p.year].join('-')
    const sheet=byKey.get(id)
    assert(sheet && /^[0-9a-f]{64}$/.test(sheet.sha),id)
-   assert.equal(paperSources[sheet.sha],p.url)
-   assert.equal(new URL(p.url).origin,'https://pub-20e795e7fcc647eda231de8418f164b2.r2.dev')
+   if(archives[id]){
+     assert.equal(p.url+"/"+sheet.sha,"https://certi.kidi.or.kr:10443/exam/library/past-list/view/"+archives[id])
+     const zip=paperArchives[sheet.sha]
+     assert(zip&&zip.url.startsWith("https://certi.kidi.or.kr:10443/file/static/download/"),id)
+     assert(/^[a-f0-9]{64}$/.test(zip.sha))
+     assert(0<zip.start&&zip.start<zip.end&&zip.end<=zip.size&&zip.size<2*1024*1024)
+     assert(zip.pdfSize>0&&zip.pdfSize<=1024*1024)
+   }else{
+     assert.equal(paperSources[sheet.sha],p.url)
+     assert.equal(new URL(p.url).origin,'https://pub-20e795e7fcc647eda231de8418f164b2.r2.dev')
+   }
    assert.equal(sheet.items.length,p.count)
    for(const item of sheet.items){
      assert(item.length)
@@ -55,7 +148,7 @@ if(!which){
      }
    }
  }
- console.log('시험지 154개 · 1차 1,560문항 · 2차 940문항 좌표 및 출처 확인')
+ console.log('시험지 156개 · 1차 1,560문항 · 2차 954문항 좌표 및 출처 확인')
  const sums=new Map<string,number>()
  for(const p of papers){
   assert(p.group&&p.topic&&p.points>0&&p.year===p.round+1977)
