@@ -133,6 +133,8 @@ async function verify(browser,width) {
             await wait()
             const box=document.querySelector('section[aria-label="2차 답안·해설"]')
             if(!box?.textContent.includes(q.topic)||!box.textContent.includes('답안 작성 순서')||tag!==box.textContent.includes('학습용 예시 답안'))throw Error('답안 '+q.id)
+            const basic=box.querySelector('[aria-label="기본 해설"]')
+            if(!basic||basic.textContent.length<65||basic.scrollWidth>basic.clientWidth+2)throw Error('기본 해설 '+q.id)
             const actual=Array.from(box.querySelectorAll('.sourceLinks a')).map(a=>a.href)
             const expected=refs[q.id].map(no=>'https://gichulkok.com/sonhae-sajeongsa-2cha-'+slug+'/'+q.round+'/'+no)
             if(actual.join()!==expected.join()||box.scrollWidth>box.clientWidth+2)throw Error('해설 '+q.id)

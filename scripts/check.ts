@@ -20,6 +20,7 @@ import {EXAM_QUESTIONS, isConceptPractice, isAllAccepted} from "../src/lib/quest
 const counts: Record<string, number[]>={공통:[248,42,0,0,39],신체:[176,16,372,48,15],재물:[30,18,400,36,18],차량:[20,12,182,24,12]}
 const which=process.argv[2]
 if(!which){
+ await import("./check-lessons")
  const unique=(a:string[])=>assert.equal(new Set(a).size,a.length)
  assert.equal(papers.length,954);unique(papers.map(p=>p.id));unique(first.map(p=>p.url))
  assert.equal(first.length,39);assert.equal(cases.length,31);assert.equal(laws.length,62)

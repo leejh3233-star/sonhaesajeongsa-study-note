@@ -48,21 +48,23 @@ function Explanation({id,q}:{id:string;q:QuestionRef}){
   const result=saved.data?.result
   const held=result&&holdReason(q,result)
   const solution=held?undefined:result
-  return <section aria-label="문항별 AI 해설" className="mt-4 space-y-2 border-t border-[var(--border)] pt-3 [overflow-wrap:anywhere]">
+  return <div className="mt-4 space-y-3 [overflow-wrap:anywhere]">
     <RuleNote note={ruleFor(q)}/>
+    <section aria-label="문항별 AI 해설" className="aiExtra space-y-3">
+    <h4 className="aiTitle">더 자세한 설명이 필요할 때 · AI 추가 풀이</h4>
     {held&&<p role="status">{held}</p>}
     {solution&&<div className="space-y-3">
       <h4 className="font-black text-[var(--accent)]">{q.stage===1?"AI 참고 풀이":"AI 예시 답안"} · {q.year}년 기출</h4>
       {checkVisits(q)&&<p className="text-sm">급여·비급여 지급액 4개와 합계를 앱 계산식과 대조했어요. AI의 설명은 별도 검토가 필요해요.</p>}
       <div className="rounded-xl bg-[var(--surface2)] p-3"><AnswerText text={checkVisits(q)?visitAnswer:solution.answer}/></div>
-      <h4 className="font-black text-[var(--accent)]">해설</h4>
-      <AnswerText text={solution.explanation}/>
-      <h4 className="font-black text-[var(--accent)]">다시 확인할 점</h4>
-      <AnswerText text={solution.check}/>
+      <div className="solutionSection"><h4>{q.stage===1?"보기별 판단과 근거":"항목별 풀이 과정"}</h4>
+        <AnswerText text={solution.explanation}/></div>
+      <div className="solutionSection"><h4>다시 확인할 점</h4>
+        <AnswerText text={solution.check}/></div>
       <p className="text-sm text-[var(--dim)]">{saved.data?.temporary?"저장 공간이 부족해 이 화면에서만 볼 수 있어요.":"이 브라우저에 저장한 풀이예요."}</p>
     </div>}
     <div className="text-sm leading-relaxed text-[var(--dim)]">
-      {solution?"AI 풀이 자체는 검증되지 않았어요.":"원문을 바탕으로 AI가 학습용 풀이를 만들어요."}
+      {solution?"AI 풀이 자체는 검증되지 않았어요.":"기본 해설은 키 없이 읽을 수 있어요. AI로 추가 풀이를 요청할 수 있어요."}
       {" "}생성을 누를 때만 선택한 AI에 문제 이미지와 문항 정보, 해당하는 참고 기준을 보내요. 내 답안은 보내지 않아요. API 키가 필요하며 사용료가 발생할 수 있어요.
     </div>
     <button type="button" disabled={busy||saved.isPending} onClick={()=>generate.mutate()}
@@ -70,5 +72,6 @@ function Explanation({id,q}:{id:string;q:QuestionRef}){
       {busy?"해설을 만드는 중…":solution?"AI 해설 다시 만들기":"AI 해설 만들기"}
     </button>
     {generate.isError&&<p role="status" className="font-bold text-[var(--accent)]">{generate.error.message}</p>}
-  </section>
+    </section>
+  </div>
 }

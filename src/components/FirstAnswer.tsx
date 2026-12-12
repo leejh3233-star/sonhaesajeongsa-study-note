@@ -4,6 +4,7 @@ import { EXAM_QUESTIONS, isAllAccepted, isConceptPractice } from "../lib/questio
 import { plainMeaning, readPassage } from "../lib/plain";
 import { eligible } from "../course";
 import { MUST_KNOW_ITEMS } from "../MustKnow";
+import { FirstLesson } from "./BasicLesson";
 import { PaperExplanation } from "./PaperExplanation";
 
 export const correctionNotes:Record<string,[string,string]>={
@@ -58,6 +59,7 @@ type Props = {
   seen: boolean;
   reviewing: boolean;
   onReveal: () => void;
+  paragraphs?:string[];
 };
 
 const labels = ["①", "②", "③", "④"];
@@ -159,7 +161,20 @@ function StudyNotes({ question:q }: { question:Question }) {
   </div> : null;
 }
 
-export function FirstAnswer({ year, round, subject, no, picked, answer, seen, reviewing, onReveal }: Props) {
+// 원문을 다시 가져오지 않고 현재 시험지에서 이미 판독된 네 보기만 비교한다.
+function ReadChoices({paragraphs,answers,picked}:{paragraphs?:string[];answers:readonly number[];picked?:number}){
+  const lines=paragraphs?.filter(x=>/^[①②③④]/.test(x))??[]
+  if(lines.map(s=>s[0]).join("")!=="①②③④" || lines.some(s=>s.length<2))return null
+  const stem=paragraphs?.[0]?.replace(/\s/g,"")??""
+  const negative=/(?:옳지않|틀린것|잘못된것|적절하지않|해당하지않|바르지않|아닌것|다른것|거리가먼)/.test(stem)
+  return <div className="space-y-2">
+    {negative&&<p className="font-bold text-[var(--accent)]">예외나 틀린 설명을 찾는 문제입니다. 정답 보기를 그대로 외우지 마세요.</p>}
+    {answers.map(n=><p key={n}><b>정답 보기</b><br/>{lines[n-1]}</p>)}
+    {picked&&!answers.includes(picked)&&<p><b>내가 고른 보기</b><br/>{lines[picked-1]}</p>}
+  </div>
+}
+
+export function FirstAnswer({ year, round, subject, no, picked, answer, seen, reviewing, onReveal, paragraphs }: Props) {
   const [open,setOpen] = useState(false);
   const question = EXAM_QUESTIONS.find(q => q.round === round && q.subject === subject && q.no === no);
   const practice = answer.kind === "practice";
@@ -185,6 +200,8 @@ export function FirstAnswer({ year, round, subject, no, picked, answer, seen, re
         {answers && picked && <span className={muted}>{answers.includes(picked) ? "맞았어요" : "오답"}</span>}
       </div>
       {answers && answers.length > 1 && <p className={muted}>복수 정답이에요. 인정된 보기 중 하나를 골랐다면 정답으로 계산해요.</p>}
+      {answer.kind!=="unknown" && <FirstLesson id={[round,subject,no].join("-")} />}
+      {!question&&answers&&<ReadChoices paragraphs={paragraphs} answers={answers} picked={picked}/>}
       {question ? <>
         {answers && <div className="space-y-2">
           {negative &&

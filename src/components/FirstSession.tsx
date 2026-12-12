@@ -82,6 +82,7 @@ export function FirstSession({ running, onRun }: { running: boolean; onRun: (run
 }
 
 function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
+  const [read,setRead]=useState<{key:string;paragraphs:string[]}>()
   const { year, subject, count, round } = paper;
   const top = useRef<HTMLElement>(null);
   const [answers, setAnswers] = usePersistentState<Answer[]>(answersKey(paper), [], validAnswers);
@@ -192,7 +193,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
         ) : (
           <>
             <h3 className="mb-2 mt-3 font-black text-[var(--accent)]" aria-live="polite">{no}번 / {count}문항</h3>
-            <QuestionView stage={1} year={year} subject={subject} number={no} url={paper.url} />
+            <QuestionView stage={1} year={year} subject={subject} number={no} url={paper.url} onRead={round<48 ? setRead : undefined} />
             {review ? <div className="mt-3 rounded-xl bg-[var(--tint)] p-3">
               <b className="text-[var(--accent)]">{status(no) || "답안 확인"}</b>
               <div>내 답 {labels[(chosen.get(no) ?? 0) - 1] ?? "없음"}{current.kind === "graded" && ` · 정답 ${answerMarks(current.answers)}`}</div>
@@ -208,7 +209,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
                 </button>)}
               </div>
             </>}
-            <FirstAnswer key={no} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
+            <FirstAnswer key={no} paragraphs={read?.key===[year,subject,no].join("-")?read.paragraphs:undefined} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
               answer={current} seen={seen.includes(no)} reviewing={review}
               onReveal={() => setSeen(previous => previous.includes(no) ? previous : [...previous, no])} />
             <div className="mt-4 grid grid-cols-2 gap-2">

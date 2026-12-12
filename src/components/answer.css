@@ -47,3 +47,19 @@
   .paperEntry .answerLink span { display:inline; margin-left:8px; }
   .answerPanel { scroll-margin-top:11rem; }
 }
+
+/* 답안과 근거를 한 묶음씩 읽을 수 있도록 표시한다. */
+.answerText .answerItem:not(:first-child){margin-top:1.15em}
+.answerText .answerNumber{margin-inline-end:.15em}
+.answerText .answerMath{background:var(--tint);padding:.45em .65em;border-radius:0 .55em .55em 0}
+.basicLesson {min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+.basicLesson h4,.basicLesson h5,.solutionSection h4{color:var(--accent);font-weight:800;font-size:var(--read-body,18px);line-height:1.55;margin-bottom:.5em}
+.basicLesson .lessonBlock,.solutionSection{padding:1em 0;border-top:1px solid var(--border)}
+.basicLesson .lessonBlock:first-of-type,.solutionSection:first-child{border-top:0;padding-top:0}
+.basicLesson .lessonBlock:last-child,.solutionSection:last-child{padding-bottom:0}
+.basicLesson .lessonSummary{padding:.85em;border-radius:14px;background:var(--tint);margin-bottom:1em}
+.basicLesson .lessonSummary + .lessonBlock{border-top:0;padding-top:0}
+.basicLesson .lessonLabel {color:var(--dim);font-size:var(--read-caption,14px);font-weight:700;margin-bottom:.5rem}
+.aiExtra{border-top:1px solid var(--border);margin-top:1.25rem;padding-top:1rem}
+.aiExtra .aiCaption{color:var(--dim);line-height:1.65;font-size:var(--read-caption,14px)}
+.aiExtra .aiTitle{font-weight:800;color:var(--accent);margin-bottom:.35rem}

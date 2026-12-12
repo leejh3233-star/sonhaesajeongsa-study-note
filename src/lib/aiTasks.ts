@@ -1,6 +1,6 @@
 import { courseName, TRACK, eligible, SUBJECTS, type CourseSubject } from "../course";
 import { TERMS } from "./catalog";
-import { EXAM_QUESTIONS, isConceptPractice } from "./questions";
+import { EXAM_QUESTIONS, isConceptPractice, isAllAccepted } from "./questions";
 import { callAi, type AiTask } from "./ai";
 import {answerStyle, essayRule, ruleFor, ruleInstruction, hasUnsupportedClaim, reviewError} from "./verifiedRules";
 import {
@@ -194,6 +194,7 @@ export async function breakdownQuestionText(
   refresh = false,
 ): Promise<{ breakdown: Breakdown; cached: boolean }> {
   if (TRACK !== "공통") throw new Error("1차 공통 과정에서 기출문제를 선택해 주세요.");
+  if(isAllAccepted(questionId))throw new Error("전항 인정 문항은 기본 해설을 확인해 주세요.");
   if(isConceptPractice(questionId))throw new Error("개념 연습 문제예요.");
   const question = EXAM_QUESTIONS.find((q) => q.id === questionId);
   if (!question) throw new Error("문제를 찾지 못했어요.");
@@ -224,6 +225,7 @@ export async function breakdownQuestionText(
       EASY_STYLE,
       "partEasy에는 문제 원문 조각 번호 순서대로, 각 조각만 쉬운 말로 바꿔 넣으세요. 화면에서 원문 조각 바로 아래에 그 쉬운 말이 나옵니다. 나중에 원문만 봐도 쉬운 뜻이 떠오르는 게 목표예요.",
       "choices는 보기 ①②③④ 순서대로, easy에는 그 보기만 쉬운 말로 바꾸세요.",
+      "verdict에는 보기별 판단과 그 이유를 분리해 쓰세요. 틀린 문장은 어느 단어를 바꾸면 맞는지 설명하세요. answerWhy에는 원칙과 지문 적용, 결론을 빈 줄로 나누고 계산식을 독립된 줄에 두세요. 한글 띄어쓰기와 문장 뒤 공백을 지키고 마크다운이나 표는 쓰지 마세요.",
       "학습용 정답이 주어졌으니 보기별 판단(verdict)과 answerWhy는 반드시 그 정답과 일치해야 합니다. '옳지 않은 것을 고르는 문제'처럼 뒤집어 묻는 문제면 그 점을 askEasy에서 먼저 쉽게 알려 주세요.",
       "조건, 예외(다만 뒤), 부정 표현, 숫자·기간은 절대 빠뜨리거나 뒤집지 마세요. 원문에 없는 법률 내용을 만들어 단정하지 마세요.",
     ].join("\n"),

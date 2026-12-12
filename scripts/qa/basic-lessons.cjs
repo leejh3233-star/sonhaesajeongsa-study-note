@@ -1,0 +1,67 @@
+// node scripts/qa/basic-lessons.cjs [단일 HTML] · 외부 연결과 AI 키 없이 확인
+const assert = require('node:assert/strict')
+const {pathToFileURL} = require('node:url')
+const path = require('node:path')
+const {chromium} = require('playwright')
+const url = pathToFileURL(path.resolve(process.argv[2] || '공부노트.html')).href
+const btn = (el,name)=>el.getByRole('button',{name,exact:true})
+async function run(browser,width) {
+  const ctx=await browser.newContext({viewport:{width,height:820},locale:'ko-KR',reducedMotion:'reduce'})
+  const blocked=[]
+  await ctx.route(/^https?:/,r=>{blocked.push(r.request().method());return r.abort()})
+  await ctx.addInitScript(()=>{
+    localStorage.setItem('sonhae:clock-paused','1')
+    localStorage.setItem('sonhae-study:reading:v1',JSON.stringify({size:2,gap:2}))
+  })
+  const p=await ctx.newPage()
+  p.on('pageerror',e=>blocked.push(e.name))
+  p.setDefaultTimeout(9500)
+  try {
+    await p.goto(url+'#'+encodeURIComponent('공통'))
+    await btn(p,'기출').click()
+    const view=p.getByRole('region',{name:'기출 분해',exact:true})
+    const select=async(group,label)=>btn(view.getByRole('group',{name:group,exact:true}),label).click()
+    const lesson=view.locator('article .basicLesson')
+    await select('회차 고르기','제49회 (2026)')
+    await select('과목 고르기','보험업법')
+    await select('풀이 상태 고르기','안 푼 문제')
+    assert.equal(await lesson.count(),0)
+    await btn(view,'보기 1번 고르기').click()
+    await lesson.waitFor()
+    assert.match(await lesson.innerText(),/151주/)
+    await btn(view,'다음 문제 →').click()
+    assert.equal(await lesson.count(),0)
+    await select('풀이 상태 고르기','틀린 문제')
+    await lesson.waitFor()
+    await btn(view,'보기 2번 고르기').click()
+    assert.match(await lesson.innerText(),/151주/)
+    await select('풀이 상태 고르기','맞힌 문제')
+    assert.match(await lesson.innerText(),/151주/)
+    await select('풀이 상태 고르기','전체')
+    await select('과목 고르기','손해사정이론')
+    for(const [round,n] of [[49,32],[48,37]]){
+      if(round===48)await select('회차 고르기','제48회 (2025)')
+      await btn(view.locator('[aria-label="문제 번호로 바로 가기"]'),new RegExp('^'+n+'번 문제로 가기')).click()
+      await lesson.waitFor()
+      assert.equal(await view.locator('[aria-label="문항별 AI 분해"]').count(),0)
+      assert.equal(await btn(view,'보기 1번 고르기').count(),0)
+    }
+    await btn(p,'재물 2차').click()
+    await btn(p,'기출').click()
+    await btn(p.getByRole('group',{name:'기출 과목'}),'회계원리').click()
+    await btn(p,'2026년 회계원리 7번 답안·해설 보기').click()
+    const second=p.locator('[aria-label="2차 답안·해설"] .basicLesson')
+    await second.waitFor()
+    assert.match(await second.innerText(),/9,239원/)
+    assert((await second.locator('.answerMath').count())>=3)
+    assert.deepEqual(await second.evaluate(el=>[el,...el.querySelectorAll('p,h4,h5')].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.textContent)),[])
+    await second.locator('.answerMath').first().evaluate(e=>e.scrollIntoView({block:'center'}))
+    await p.screenshot({path:'work/basic-calculation-'+width+'.png'})
+    assert.deepEqual(blocked,[])
+    console.log('PASS',width,'오프라인 1차 필터·비채점·2차 계산·자동 요청 없음')
+  }finally{await ctx.close()}
+}
+;(async()=>{
+  const b=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--disable-gpu']})
+  try{for(const width of [320,1280])await run(b,width)}finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

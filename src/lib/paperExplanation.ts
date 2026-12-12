@@ -73,7 +73,8 @@ export async function explainPaper(q:QuestionRef){
     : "모든 소문항을 빠짐없이 번호순으로 풀고 답안에 쓸 구체적인 문장을 제시하세요. 해당 사례에서 결론을 좌우하는 조건, 적용 원칙과 적용 결과를 보여 주세요. 계산 문제는 식, 수치 대입과 단위를 표시하세요."
   const result=await callAi({
     task:"paperSolution",image,
-    system:[subjectGuide,ruleInstruction(ruleFor(q)),q.stage===2?answerStyle:"",checkVisits(q)?visitInstruction:"",
+    system:[subjectGuide,ruleInstruction(ruleFor(q)),q.stage===2?answerStyle:"보기 ①부터 ④까지 별도 문단으로 나누고, 번호 뒤에 한 칸을 띄우세요. 각 문단에는 옳고 그름, 판단 근거, 틀린 부분을 바르게 고친 문장을 차례로 쓰세요.",checkVisits(q)?visitInstruction:"",
+      "기본 풀이를 보충하는 설명입니다. answer에는 결론, explanation에는 각 항목별 근거와 적용 과정, check에는 자주 혼동하는 조건만 쓰세요. 한글 띄어쓰기와 문장 뒤 공백을 지키고 문장 두 개 이내마다 빈 줄을 넣으세요. 소제목, 계산식, 단위가 있는 결과는 각각 새 줄로 분리하세요. 마크다운과 표는 사용하지 마세요.",
       "사진의 수치나 조건이 불명확하면 추정하지 마세요. 답과 풀이 과정을 한국어로 쓰세요. 공식성, 최신성, URL을 응답에 쓰지 마세요. JSON의 answer, explanation, check 세 문자열만 반환하세요."].join("\n"),
     prompt:q.year+"년 손해사정사 "+q.stage+"차 "+q.subject+" "+q.number+"번 문제를 풀이해 주세요. 첨부된 시험지의 공통 조건 및 이어지는 부분을 함께 읽으세요. "+instruction,
   })

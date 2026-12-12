@@ -1,7 +1,9 @@
+import {AnswerText} from "./components/AnswerText"
+import {FirstLesson} from "./components/BasicLesson"
 import {PlainMeaning} from "./components/PlainMeaning"
 import {RuleNote} from "./components/RuleNote"
 import {ruleFor} from "./lib/verifiedRules"
-import { AllAcceptedNote, ConceptNote, correctionNotes } from "./components/FirstAnswer";
+import { ConceptNote, correctionNotes } from "./components/FirstAnswer";
 import { FirstSession } from "./components/FirstSession";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -122,6 +124,15 @@ function highlight(text: string, words: string[]): ReactNode {
 
 type StatusFilter = "all" | "unsolved" | "wrong" | "correct";
 
+function ungradedLabel(id: string) {
+  if (isConceptPractice(id)) return "개념 연습 · 비채점";
+  if (isAllAccepted(id)) return "전항 인정 · 채점 제외";
+}
+
+function matchesStatus(status: StatusFilter, correct: boolean | null) {
+  return status === "all" || status === (correct === null ? "unsolved" : correct ? "correct" : "wrong");
+}
+
 export function Exam({
   terms,
   onNotice,
@@ -209,7 +220,7 @@ export function Exam({
   // 분해는 백그라운드 작업으로 건다. 다른 문제·다른 탭으로 넘어가도
   // 계속 분석되고, 끝나면 아래 알림으로 알려 준다.
   const startBreakdown = (q: Question, refresh = false) => {
-    if (isConceptPractice(q.id) || pendingIds.has(q.id)) return;
+    if (ungradedLabel(q.id) || pendingIds.has(q.id)) return;
     setPendingIds((prev) => new Set(prev).add(q.id));
     jobs
       .start(
@@ -256,6 +267,8 @@ export function Exam({
     mutationFn: () => api.resetExam({}),
     onSuccess: () => {
       setPickedMap({});
+      setCurrentId(null);
+      setOpenTermKey(null);
       onNotice("기출 풀이 기록을 초기화했어요.");
       queryClient.invalidateQueries({ queryKey: ["exam"] });
     },
@@ -272,7 +285,7 @@ export function Exam({
     [exam.data],
   );
 
-  const pickedOf = (q: Question) => isConceptPractice(q.id) ? null : pickedMap[q.id] ?? q.picked;
+  const pickedOf = (q: Question) => ungradedLabel(q.id) ? null : pickedMap[q.id] ?? q.picked;
   const correctOf = (q: Question) => {
     const p = pickedOf(q);
     return p === null ? null : q.answers.includes(p);
@@ -283,15 +296,12 @@ export function Exam({
       questions.filter((q) => {
         if (q.round !== round || q.subject !== subject) return false;
         if (keyword && !q.termKeys.includes(keyword)) return false;
-        if (isConceptPractice(q.id)) return status === "all";
-        const c = correctOf(q);
-        if (status === "unsolved" && c !== null) return false;
-        if (status === "wrong" && c !== false) return false;
-        if (status === "correct" && c !== true) return false;
-        return true;
+        if (ungradedLabel(q.id)) return status === "all";
+        // 답을 고른 직후에는 결과가 필터와 달라져도 현재 문항과 해설을 유지한다.
+        return q.id === currentId || matchesStatus(status, correctOf(q));
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [questions, round, subject, status, keyword, pickedMap],
+    [questions, round, subject, status, keyword, pickedMap, currentId],
   );
 
   const current =
@@ -342,7 +352,7 @@ export function Exam({
   const currentHasBreakdown = current?.hasBreakdown ?? false;
   useEffect(() => {
     if (testing) return;
-    if (!currentIdForCache || isConceptPractice(currentIdForCache) || !currentHasBreakdown) return;
+    if (!currentIdForCache || ungradedLabel(currentIdForCache) || !currentHasBreakdown) return;
     if (breakdowns[currentIdForCache]) return;
     if (cacheTriedRef.current.has(currentIdForCache)) return;
     cacheTriedRef.current.add(currentIdForCache);
@@ -361,13 +371,13 @@ export function Exam({
       .catch(() => {});
   }, [testing, currentIdForCache, currentHasBreakdown, breakdowns]);
 
-  const gradable = questions.filter((q) => !isConceptPractice(q.id));
+  const gradable = questions.filter((q) => !ungradedLabel(q.id));
   const solved = gradable.filter((q) => pickedOf(q) !== null);
-  const scored = solved.filter((q) => !isAllAccepted(q.id));
-  const correctCount = scored.filter((q) => correctOf(q)).length;
+  const correctCount = solved.filter((q) => correctOf(q)).length;
 
   const choose = (q: Question, picked: number) => {
-    if (isConceptPractice(q.id)) return;
+    if (ungradedLabel(q.id)) return;
+    setCurrentId(q.id);
     setPickedMap((prev) => ({ ...prev, [q.id]: picked }));
     record.mutate({ questionId: q.id, picked });
   };
@@ -377,7 +387,7 @@ export function Exam({
     const next =
       filtered[(currentIndex + dir + filtered.length) % filtered.length];
     if (next) {
-      setCurrentId(next.id);
+      setCurrentId(filtered.length === 1 ? null : next.id);
       setOpenTermKey(null);
       scrollPageToTop();
     }
@@ -428,8 +438,8 @@ export function Exam({
   );
   const currentPicked = current ? pickedOf(current) : null;
   const currentCorrect = current ? correctOf(current) : null;
-  const practice = current ? isConceptPractice(current.id) : false;
-  const currentBreakdown = current && !practice ? breakdowns[current.id] : undefined;
+  const ungraded = current && ungradedLabel(current.id);
+  const currentBreakdown = current && !ungraded ? breakdowns[current.id] : undefined;
   const review = current && ruleFor({stage:1,year:current.round+1977,subject:current.subject,number:current.no});
 
   return (
@@ -442,17 +452,17 @@ export function Exam({
       <div className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
         <p className="font-black">
           풀이 {solved.length} / {gradable.length}문항
-          {scored.length > 0 &&
-            ` · 정답률 ${Math.round((correctCount / scored.length) * 100)}%`}
+          {solved.length > 0 &&
+            ` · 정답률 ${Math.round((correctCount / solved.length) * 100)}%`}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
-          개념 연습 {questions.length - gradable.length}문항은 별도예요. 전항 정답 문제는 정답률에서 빼요.
+          개념 연습과 전항 인정 {questions.length - gradable.length}문항은 풀이 수와 정답률에서 제외해요. 전체에서 해설을 읽을 수 있어요.
         </p>
         <div className="mt-3 grid gap-2">
           {SUBJECTS.map((s) => {
             const qs = gradable.filter((q) => q.subject === s);
             const done = qs.filter((q) => pickedOf(q) !== null);
-            const right = done.filter((q) => !isAllAccepted(q.id) && correctOf(q)).length;
+            const right = done.filter((q) => correctOf(q)).length;
             return (
               <div key={s} className="flex items-center gap-3 text-sm">
                 <span className="w-20 shrink-0 font-black">{s}</span>
@@ -600,7 +610,7 @@ export function Exam({
             </span>
             <span>
               제{current.round}회 {current.subject} {current.no}번
-              {!practice && current.attempts > 0 && ` · ${current.attempts}번 풀어 봄`}
+              {!ungraded && current.attempts > 0 && ` · ${current.attempts}번 풀어 봄`}
             </span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--border)]">
@@ -613,7 +623,7 @@ export function Exam({
           </div>
 
           <article className="mt-3 rounded-[20px] bg-[var(--surface)] p-5 shadow-md">
-            {practice && <p className="mb-2 text-sm font-black text-[var(--accent)]">개념 연습 · 비채점</p>}
+            {ungraded && <p className="mb-2 text-sm font-black text-[var(--accent)]">{ungraded}</p>}
             <p className="text-lg font-black leading-[1.8]">
               {highlight(current.stem, highlightWords)}
             </p>
@@ -671,7 +681,7 @@ export function Exam({
             <div className="mt-4 grid gap-2">
               {current.choices.map((choice, i) => {
                 const n = i + 1;
-                if (practice) {
+                if (ungraded) {
                   return (
                     <div key={n} className="rounded-2xl bg-[var(--surface2)] px-4 py-3.5 font-bold leading-[1.8]">
                       <span className="mr-2 font-black">{LABELS[i]}</span>
@@ -705,15 +715,12 @@ export function Exam({
               })}
             </div>
 
-            {(practice || (currentPicked !== null && current.id==="49-보험계약법-40")) && <ConceptNote id={current.id} />}
+            {(isConceptPractice(current.id) || (currentPicked !== null && current.id==="49-보험계약법-40")) && <ConceptNote id={current.id} />}
             {currentPicked !== null && correctionNotes[current.id] && <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
               <b>확정답안 대조 · 학습 메모</b><p>{correctionNotes[current.id][0]}</p>
               <a className="underline" href={correctionNotes[current.id][1]} target="_blank" rel="noopener noreferrer">근거 확인 ↗</a>
             </div>}
-            {currentPicked !== null && isAllAccepted(current.id) && (
-              <AllAcceptedNote />
-            )}
-            {currentPicked !== null && !isAllAccepted(current.id) && (
+            {currentPicked !== null && (
               <p
                 role="status"
                 className="mt-4 text-lg font-black"
@@ -727,41 +734,52 @@ export function Exam({
                       .map((a) => LABELS[a - 1])
                       .join(", ")}번이에요.`}
                 {current.answers.length > 1 &&
-                  " (확정답안에서 복수·전원 정답 처리된 문제예요)"}
+                  " (확정답안에서 복수 정답으로 인정된 문제예요)"}
               </p>
             )}
 
+            {currentPicked !== null && !matchesStatus(status, currentCorrect) && (
+              <p className="mt-2 text-sm text-[var(--dim)]">방금 푼 문제의 해설이에요. 다른 문제로 이동하면 이 문항은 목록에서 빠져요.</p>
+            )}
+            {(ungraded || currentPicked!==null || currentBreakdown) && <FirstLesson id={current.id} />}
             {review && (currentBreakdown || currentPicked!==null) && <RuleNote note={review}/>}
-            {!practice && <button
-              type="button"
-              disabled={pendingIds.has(current.id)}
-              onClick={() => startBreakdown(current)}
-              className="mt-4 w-full rounded-2xl bg-[var(--accent)] py-3.5 text-lg font-black text-[var(--on-accent)] disabled:opacity-50"
-            >
-              {pendingIds.has(current.id)
-                ? "쉬운 말로 분해하는 중이에요 · 다른 문제·탭으로 가도 계속돼요"
-                : currentBreakdown
-                  ? "쉬운 말 분해 보기 (아래에 있어요)"
-                  : current.hasBreakdown
-                    ? "쉬운 말 분해 다시 보기"
-                    : "쉬운 말로 완전히 분해하기"}
-            </button>}
-            {!practice && pendingIds.size > 0 && !pendingIds.has(current.id) && (
-              <p role="status" className="mt-2 text-sm font-bold text-[var(--accent)]">
-                다른 문제 {pendingIds.size}개를 분석 중이에요. 이 문제도 눌러서
-                같이 걸어 둘 수 있어요.
+            {!ungraded && <section aria-label="문항별 AI 분해" className="aiExtra">
+              <h3 className="aiTitle">AI 추가 풀이 · 쉬운 말로 분해</h3>
+              <p className="aiCaption">
+                {currentPicked === null && !currentBreakdown && "보기를 고르면 기본 해설이 표시돼요. "}
+                AI 풀이는 학습용 참고 자료예요. 새로 생성할 때는 문제와 보기를 선택한 AI에 보내요. API 키가 필요하며 사용료가 발생할 수 있어요.
               </p>
-            )}
+              <button
+                type="button"
+                disabled={pendingIds.has(current.id)}
+                onClick={() => startBreakdown(current)}
+                className="mt-4 w-full rounded-2xl bg-[var(--accent)] py-3.5 text-lg font-black text-[var(--on-accent)] disabled:opacity-50"
+              >
+                {pendingIds.has(current.id)
+                  ? "쉬운 말로 분해하는 중이에요 · 다른 문제·탭으로 가도 계속돼요"
+                  : currentBreakdown
+                    ? "쉬운 말 분해 보기 (아래에 있어요)"
+                    : current.hasBreakdown
+                      ? "쉬운 말 분해 다시 보기"
+                      : "쉬운 말로 완전히 분해하기"}
+              </button>
+              {pendingIds.size > 0 && !pendingIds.has(current.id) && (
+                <p role="status" className="mt-2 text-sm font-bold text-[var(--accent)]">
+                  다른 문제 {pendingIds.size}개를 분석 중이에요. 이 문제도 눌러서
+                  같이 걸어 둘 수 있어요.
+                </p>
+              )}
 
-            {currentBreakdown && (
-              <BreakdownView
-                question={current}
-                breakdown={currentBreakdown}
-                highlightWords={highlightWords}
-                refreshing={pendingIds.has(current.id)}
-                onRefresh={() => startBreakdown(current, true)}
-              />
-            )}
+              {currentBreakdown && (
+                <BreakdownView
+                  question={current}
+                  breakdown={currentBreakdown}
+                  highlightWords={highlightWords}
+                  refreshing={pendingIds.has(current.id)}
+                  onRefresh={() => startBreakdown(current, true)}
+                />
+              )}
+            </section>}
           </article>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -791,7 +809,7 @@ export function Exam({
                 <button
                   key={q.id}
                   type="button"
-                  aria-label={`${q.no}번 문제로 가기${isConceptPractice(q.id) ? " (개념 연습)" : pendingIds.has(q.id) ? " (분해 분석 중)" : c === true ? " (맞힘)" : c === false ? " (틀림)" : ""}`}
+                  aria-label={`${q.no}번 문제로 가기${ungradedLabel(q.id) ? " (" + ungradedLabel(q.id) + ")" : pendingIds.has(q.id) ? " (분해 분석 중)" : c === true ? " (맞힘)" : c === false ? " (틀림)" : ""}`}
                   aria-current={q.id === current.id ? "true" : undefined}
                   onClick={() => {
                     setCurrentId(q.id);
@@ -815,8 +833,8 @@ export function Exam({
                   }}
                 >
                   {q.no}
-                  {isConceptPractice(q.id) && (
-                    <span aria-hidden className="absolute -bottom-0.5 rounded-full bg-[var(--surface2)] px-1 text-[9px] text-[var(--dim)]">개념</span>
+                  {ungradedLabel(q.id) && (
+                    <span aria-hidden className="absolute -bottom-0.5 rounded-full bg-[var(--surface2)] px-1 text-[9px] text-[var(--dim)]">{isAllAccepted(q.id) ? "전항" : "개념"}</span>
                   )}
                   {pendingIds.has(q.id) && (
                     <span
@@ -893,9 +911,7 @@ function BreakdownView({
       <p className="text-sm font-black text-[var(--accent)]">
         이 문제가 묻는 것
       </p>
-      <p className="mt-1 text-lg font-black leading-relaxed">
-        {breakdown.askEasy}
-      </p>
+      <div className="mt-1 font-black"><AnswerText text={breakdown.askEasy}/></div>
 
       <h3 className="mt-6 font-black">원문 ↔ 쉬운 말, 번갈아 보기</h3>
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
@@ -926,9 +942,7 @@ function BreakdownView({
               <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-black text-[var(--on-accent)]">
                 쉬운 말
               </span>
-              <p className="mt-1.5 text-[17px] font-bold leading-[1.85]">
-                {part.easy}
-              </p>
+              <div className="mt-1.5 font-bold"><AnswerText text={part.easy}/></div>
             </div>
           </li>
         ))}
@@ -938,9 +952,7 @@ function BreakdownView({
         <summary className="cursor-pointer font-black text-[var(--accent)]">
           쉬운 말만 쭉 이어서 읽어 보기
         </summary>
-        <p className="mt-2 whitespace-pre-wrap font-bold leading-[1.9]">
-          {breakdown.stemEasy}
-        </p>
+        <div className="mt-2 font-bold"><AnswerText text={breakdown.stemEasy}/></div>
       </details>
 
       <h3 className="mt-6 font-black">보기 원문 ↔ 쉬운 말</h3>
@@ -995,10 +1007,8 @@ function BreakdownView({
                 <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-black text-[var(--on-accent)]">
                   쉬운 말
                 </span>
-                <p className="mt-1.5 text-[17px] font-bold leading-[1.85]">
-                  {c.easy}
-                </p>
-                <p className="mt-2 leading-[1.85]">
+                <AnswerText text={c.easy}/>
+                <div className="mt-2 leading-[1.85]">
                   <span
                     className="mr-1.5 font-black"
                     style={{
@@ -1007,8 +1017,8 @@ function BreakdownView({
                   >
                     {isAnswer ? "왜 정답일까요?" : "왜 정답이 아닐까요?"}
                   </span>
-                  {c.verdict}
-                </p>
+                  <AnswerText text={c.verdict}/>
+                </div>
               </div>
             </li>
           );
@@ -1024,9 +1034,7 @@ function BreakdownView({
         <h3 className="font-black">
           그래서, 왜 {answerLabels}번이 정답일까요?
         </h3>
-        <p className="mt-2 whitespace-pre-wrap text-[17px] font-bold leading-[1.9]">
-          {breakdown.answerWhy}
-        </p>
+        <AnswerText text={breakdown.answerWhy}/>
         {question.answers.length > 1 && (
           <p className="mt-2 text-sm font-bold text-[var(--dim)]">
             여러 보기를 정답으로 인정하는 문제예요.
@@ -1041,14 +1049,13 @@ function BreakdownView({
           </h3>
           <ul className="mt-1 grid gap-1 leading-relaxed">
             {breakdown.traps.map((t, i) => (
-              <li key={i}>· {t}</li>
+              <li key={i}><AnswerText text={t}/></li>
             ))}
           </ul>
         </>
       )}
-      <p className="mt-5 font-black text-[var(--accent)]">
-        외워 둘 핵심 · {breakdown.memoryPoint}
-      </p>
+      <h3 className="mt-5 font-black text-[var(--accent)]">외워 둘 핵심</h3>
+      <AnswerText text={breakdown.memoryPoint}/>
 
       <button
         type="button"

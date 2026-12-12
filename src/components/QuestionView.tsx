@@ -4,7 +4,7 @@ import {openSheet, regions, type Sheet} from '../lib/paperReader'
 import {readPaper} from '../lib/readPaper'
 import './question.css'
 
-type Props = {stage:1|2; year:number; subject:string; number:number; url:string}
+type Props = {stage:1|2; year:number; subject:string; number:number; url:string; onRead?:(data:{key:string;paragraphs:string[]})=>void}
 type Loaded = {pdf:PDFDocumentProxy; paragraphs:string[]}
 
 function Fragment({doc,rect,label,fail}: {doc:PDFDocumentProxy; rect:number[]; label:string; fail:()=>void}) {
@@ -39,7 +39,7 @@ export function QuestionView(props:Props){
   return <Reader {...props} sheet={sheet} key={sheet.sha+'-'+props.number}/>
 }
 
-function Reader({sheet,subject,year,stage,number:no,url}:Props & {sheet:Sheet}){
+function Reader({sheet,subject,year,stage,number:no,url,onRead}:Props & {sheet:Sheet}){
   const [value,setValue]=useState<Loaded>()
   const [error,setError]=useState('')
   const [attempt,retry]=useState<{file?:File}>({})
@@ -59,10 +59,13 @@ function Reader({sheet,subject,year,stage,number:no,url}:Props & {sheet:Sheet}){
     openSheet(sheet,attempt.file).then(async pdf=>{
       if(stopped)return
       const paragraphs=incomplete ? [] : await readPaper(pdf,rects,stage,no).catch(()=>[])
-      if(!stopped)setValue({pdf,paragraphs})
+      if(!stopped){
+        setValue({pdf,paragraphs})
+        onRead?.({key:[year,subject,no].join("-"),paragraphs})
+      }
     }).catch((e:Error)=>{if(!stopped)setError(e.message || 'load')})
     return ()=>{stopped=true}
-  },[sheet,rects,stage,no,attempt,incomplete])
+  },[sheet,rects,stage,no,attempt,incomplete,year,subject,onRead])
   const showImage=original||!value?.paragraphs.length
   const action=(level:number)=>{
     setZoom(level)

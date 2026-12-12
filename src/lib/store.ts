@@ -393,7 +393,11 @@ export function getCachedBreakdown(questionId: string): Breakdown | null {
   if (!row || !activeBreakdown(row)) return null;
   try {
     const parsed = breakdownSchema.safeParse(JSON.parse(row.resultJson));
-    return parsed.success && !hasUnsupportedClaim(parsed.data) ? parsed.data : null;
+    if (!parsed.success) return null;
+    // 생성 때와 같은 범위만 검사한다. 원문 중 '현행'이란 단어로 저장된 해설이 사라지지 않게 한다.
+    const {parts, choices, ...generated} = parsed.data;
+    const aiFields = {...generated, parts:parts.map(p=>p.easy), choices:choices.map(({label,easy,verdict})=>({label,easy,verdict}))};
+    return hasUnsupportedClaim(aiFields) ? null : parsed.data;
   } catch {
     return null;
   }

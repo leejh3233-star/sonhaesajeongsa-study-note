@@ -2,6 +2,7 @@ import { useId, useRef, useState, useEffect } from "react";
 import { paperSolutions, relatedExamples, writingSteps } from "../lib/paperExamples";
 import { PaperExplanation } from "./PaperExplanation";
 import { referenceLinks, referenceWarnings } from "../lib/secondReferences";
+import { SecondLesson } from "./BasicLesson";
 import { AnswerText } from "./AnswerText";
 import "./answer.css";
 
@@ -33,7 +34,9 @@ export function SecondAnswer({paper, initiallyOpen=false}: {paper:Paper; initial
         <div className={muted}>{paper.year}년 · {paper.subject} {paper.number}번 · {paper.skill}</div>
         <h4 className="mt-1 font-black">{paper.topic}</h4>
       </div>
-      {solution && <div className="space-y-2">
+      {!solution && <SecondLesson paper={paper}/>}
+      {solution && <div className="space-y-2 basicLesson" aria-label="기본 해설" data-kind="example">
+        <div className="lessonLabel">기본 해설 · 키 없이 보기</div>
         <h4 className={subhead}>학습용 예시 답안</h4>
         <div className="rounded-xl bg-[var(--tint)] p-3"><AnswerText text={solution.answer}/></div>
         <h4 className={subhead}>해설</h4>
@@ -51,7 +54,6 @@ export function SecondAnswer({paper, initiallyOpen=false}: {paper:Paper; initial
             {links.length===1?"이 문제의 해설":(i+1)+"번째 해설"} · {number}번 ↗
           </a>)}</div>
       </div>
-      <PaperExplanation stage={2} subject={paper.subject} year={paper.year} number={paper.number}/>
       <div>
         <h4 className={subhead}>답안 작성 순서</h4>
         <ol className="mt-1 list-decimal space-y-1.5 pl-5 marker:font-bold">
@@ -64,10 +66,11 @@ export function SecondAnswer({paper, initiallyOpen=false}: {paper:Paper; initial
         {examples.map(item => <details key={item.title} className="rounded-xl bg-[var(--surface2)] px-3">
           <summary className="cursor-pointer py-3 font-bold">{item.title}</summary>
           <div className="space-y-3 pb-3">
-            {item.parts.map(([heading,,sentence])=><div key={heading}><b className={subhead}>{heading}</b><p>{sentence}</p></div>)}
+            {item.parts.map(([heading,,sentence])=><div key={heading}><b className={subhead}>{heading}</b><AnswerText text={sentence}/></div>)}
           </div>
         </details>)}
       </div>}
+      <PaperExplanation stage={2} subject={paper.subject} year={paper.year} number={paper.number}/>
     </section>}
   </div>;
 }
