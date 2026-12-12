@@ -229,7 +229,7 @@ function MiniGames({ terms, onAnswer, scope }: Props & { scope: string }) {
   const prompt = mode === "recall" && term.example.trim() ? term.example : term.easy;
   const max = retry ? misses : FIVE;
   const position = retry ? s.index - FIVE : s.index;
-  const feedback = correct ? "맞혔어요!" : "정답은 " + term.term;
+  const feedback = correct ? "맞혔어요!" : "✓ 정답　" + term.term;
   return (
     <section aria-label={names[mode]} className={box + " mt-4 [overflow-wrap:anywhere]"}>
       <div className="flex items-center justify-between gap-2">
@@ -263,10 +263,10 @@ function MiniGames({ terms, onAnswer, scope }: Props & { scope: string }) {
             <p className="text-lg font-black" style={{color:correct ? "var(--mint)" : "var(--text)"}}>
               {correct ? "✓ " : ""}{feedback}
             </p>
-            {(mode === "pair" ? options : [term]).map(t =>
+            {(mode === "pair" ? options : [term,...options.filter(t=>t.key===s.picked&&t.key!==term.key)]).map(t =>
               <div key={t.key} className="border-l-4 pl-3" style={{borderColor:t.key === term.key ? "var(--mint)" : "var(--border)"}}>
                 <p className="font-black">{t.term}
-                  {t.key === term.key ? " · 정답" : t.key === s.picked ? " · 내가 고른 말" : ""}
+                  {t.key === term.key ? " · 정답" : t.key === s.picked ? " · 내가 고른 오답" : ""}
                 </p>
                 <PlainMeaning term={t}/>
               </div>

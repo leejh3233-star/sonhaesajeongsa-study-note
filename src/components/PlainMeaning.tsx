@@ -19,14 +19,14 @@ function choose(value:Mask){
 }
 const translations: [string,string][]=[
  ['지체 없이','일부러 미루지 말고 바로'],['지체없이','일부러 미루지 말고 바로'],
- ['하여야 한다','꼭 해야 해요'],['할 수 있다','그렇게 해도 돼요'],['그러하지 아니하다','앞의 규칙을 이때는 쓰지 않아요'],
+ ['하여야 한다','꼭 해야 해요'],['할 수 있다','조건이 맞으면 할 수 있어요'],['그러하지 아니하다','이때는 앞의 규칙이 적용되지 않아요'],
  ['추정한다','일단 맞다고 보되, 반대 증거로 바뀔 수 있어요'],['준용','다른 규칙을 상황에 맞게 바꿔 써요'],
  ['통지','상대에게 알려요'],['체결','계약을 맺어요'],['부담한다','책임이나 비용을 맡아요'],
  ['대항하지 못한다','그 사람에게는 내세울 수 없어요'],['고의','일부러'],['중대한 과실','기본적인 주의도 크게 놓친 경우'],
  ['이행','약속한 일을 실제로 하는 것'],['소급','과거로 거슬러 올라가 적용해요'],['효력','법이나 약속이 실제로 작용하는 힘'],
- ['취득','얻는 것'],['제3자','지금 다루는 관계의 당사자 밖에 있는 사람'],['영위','일을 꾸려 나가는 것'],
- ['원상회복','예전 상태로 되돌리는 것'],['도달','상대에게 닿는 것'],['초과','그 수보다 커야 해요'],
- ['미만','그 수보다 작아야 해요'],['기산','기간을 세기 시작함'],['소멸','없어짐'],['배상','손해를 물어 주는 것']
+ ['취득','얻는 것'],['제3자','지금 이야기하는 당사자를 뺀 다른 사람'],['영위','일을 꾸려 나가는 것'],
+ ['원상회복','예전 상태로 되돌리는 것'],['도달','상대에게 닿는 것'],['초과','기준보다 커야 해요. 10 초과라면 10은 빠져요.'],
+ ['미만','기준보다 작아야 해요. 10 미만이라면 10은 빠져요.'],['기산','기간을 세기 시작하는 것'],['소멸','없어짐'],['배상','손해를 물어 주는 것']
 ]
 function Pair({entry,mode}:{entry:Word;mode:Mask}){
  const [tracing,toggle]=useState(false)
@@ -42,7 +42,7 @@ function Pair({entry,mode}:{entry:Word;mode:Mask}){
    return <div className={'pairPanel '+(legal?'legal':'simple')}>
      <b>{title}</b>
      {covered?<button type="button" className="revealPair" onClick={()=>reveal(true)}>
-       {legal?'시험 말투로 바꿔 보세요':'내 말로 풀어 보세요'}<strong>{title} 확인</strong>
+       {legal?'쉬운 말을 보고 시험 문장을 떠올려요':'시험 문장을 내 말로 설명해 봐요'}<strong>{title} 확인</strong>
      </button>:<p>{legal?exam:simple}</p>}
    </div>
  }
@@ -61,10 +61,10 @@ function Pair({entry,mode}:{entry:Word;mode:Mask}){
      <details className="deeper" onToggle={e=>toggle(e.currentTarget.open)}><summary>시험 문장 따라 쓰기</summary>{tracing&&<Trace id={"word:"+entry.key} target={exam} term/>}</details>
      <details className="deeper">
        <summary>한 줄 암기와 보충 설명</summary>
-       <div className="plainMemory">{entry.memory}</div>
-       <p>{entry.easy}</p>
-       {entry.example&&<p>{entry.example}</p>}
-       {extra&&<p><strong>주의</strong>　{extra.trap}</p>}
+       <div className="plainMemory"><strong>외울 말</strong> · {entry.memory}</div>
+       <p><strong>뜻</strong> · {entry.easy}</p>
+       {entry.example&&<p><strong>예를 들어</strong> · {entry.example}</p>}
+       {extra?.trap&&<p><strong>헷갈릴 때 확인하세요</strong><br/>{extra.trap}</p>}
      </details>
    </>}
  </div>
@@ -74,7 +74,7 @@ export function PlainMeaning({term}:{term:Word}){
  const entry=byId.get(term.key)
  if(!entry||!first[term.key])return <div className="plainMeaning">
    <p>{term.easy}</p>{term.example&&<div className="plainScene"><b>예시</b> {term.example}</div>}
-   {term.memory&&<div className="plainMemory">{term.memory}</div>}
+   {term.memory&&<div className="plainMemory"><strong>외울 말</strong> · {term.memory}</div>}
  </div>
  return <Pair key={entry.key+mode} entry={entry} mode={mode}/>
 }

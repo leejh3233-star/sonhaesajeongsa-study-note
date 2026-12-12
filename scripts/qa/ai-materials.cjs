@@ -47,7 +47,7 @@ async function run(browser,width,portable=false) {
     const answer=unknownCase?'대법원 2001다9999999999 판례':bad?'최신 개정 공식 정답':'보험가액과 보상 범위\n문제 1 · 참고 풀이'
     const explanation='핵심 용어\n보험가액의 의미\n\n① 조건을 대조해요.\n\n20,000 × 50% = 10,000원'
     const base={oneLine:'연습 자료 풀이',annotations:[{word:'보험가액',easy:'피보험이익의 평가액',here:'계산의 기준',category:'money'}],
-      questionAsk:'적용 조건을 설명해요.',choices:[{label:'①',easy:'금액을 확인해요.',note:'단위를 맞춰요.'}],answerWhy:answer+'\n'+explanation,traps:[],keywords:[]}
+      questionAsk:'적용 조건을 설명해요.',choices:[{label:'①',easy:'금액을 확인해요.',note:'단위를 맞춰요.'}],answerWhy:answer+'\n'+explanation,traps:['틀린 예시 · 두 금액은 항상 같아요.\n틀린 이유 · 두 금액의 뜻이 달라요.\n맞는 설명 · 두 금액은 다를 수 있어요.','기존 단문 안내'],keywords:[]}
     const result=task==='paperSolution'?{answer,explanation,check:'조건을 다시 읽어요.'}:task==='photo'?
       {...base,extractedText:marker,parts:[{original:marker,easy:'비율을 확인해요.'}]}:{...base,partEasy:[{n:1,easy:'가액과 한도를 구별해요.'}]}
     return r.fulfill({json:{result}})
@@ -134,6 +134,12 @@ async function run(browser,width,portable=false) {
     await p.locator('textarea:visible').first().fill('일부보험과 보험가액의 의미를 설명하시오.')
     await btn(p,'AI로 지문 전체 풀기').click()
     await notes(6)
+    for(const label of ['틀린 예시','틀린 이유','맞는 설명']){
+      await p.getByText(label,{exact:true}).first().waitFor()
+      assert((calls.at(-1).system+' '+calls.at(-1).prompt).includes(label))
+    }
+    await p.getByText('기존 단문 안내',{exact:true}).first().waitFor()
+    await p.getByText('두 금액은 다를 수 있어요.',{exact:true}).first().waitFor()
     assert(calls.at(-1).system.includes('내장 학습 자료에서 찾은 관련 개념'))
     const rows=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),historyKey)
     const stored=JSON.stringify(rows)

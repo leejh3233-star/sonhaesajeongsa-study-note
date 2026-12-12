@@ -1722,9 +1722,9 @@ function ChoiceQuiz({
           const isPicked = picked === opt.key;
           let cls = "bg-[var(--surface)] shadow-sm";
           if (answered && isAnswer)
-            cls = "bg-[var(--mint)] text-white shadow-sm";
+            cls = "answerChip shadow-sm";
           else if (answered && isPicked)
-            cls = "bg-[var(--coral)] text-white shadow-sm";
+            cls = "mistakeChip shadow-sm";
           else if (answered) cls = "bg-[var(--surface)] opacity-50 shadow-sm";
           return (
             <button
@@ -1735,8 +1735,8 @@ function ChoiceQuiz({
               className={`rounded-2xl px-5 py-4 text-left font-bold leading-relaxed ${cls}`}
             >
               {q.askDefinition ? (byId.get(opt.key)?.easy ?? opt.easy) : opt.term}
-              {answered && isAnswer && " ✓"}
-              {answered && isPicked && !isAnswer && " ✕"}
+              {answered && isAnswer && <span className="block text-sm">{isPicked?"✓ 내가 고른 정답":"✓ 정답"}</span>}
+              {answered && isPicked && !isAnswer && <span className="block text-sm">✕ 내가 고른 오답</span>}
             </button>
           );
         })}
@@ -1747,10 +1747,14 @@ function ChoiceQuiz({
           role="status"
           className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm"
         >
-          <p className="text-lg font-black">
-            {wasCorrect ? "맞혔어요!" : `아쉬워요. 정답은 ${q.term.term}이에요.`}
-          </p>
-          <PlainMeaning term={q.term}/>
+          <div className="answerReview">
+            {wasCorrect&&<strong>맞혔어요!</strong>}
+            <p className="correctText"><strong>✓ {q.askDefinition?"정답인 뜻":"정답인 용어"}</strong>　{q.askDefinition?(byId.get(q.term.key)?.easy??q.term.easy):q.term.term}</p>
+            {!wasCorrect&&q.options.filter(opt=>opt.key===picked).map(opt=><p key={opt.key}>
+              <strong>내가 고른 {q.askDefinition?"뜻에 맞는 용어":"용어의 뜻"}</strong>　{opt.term} · {byId.get(opt.key)?.easy??opt.easy}
+            </p>)}
+          </div>
+          <PlainMeaning term={byId.get(q.term.key)??q.term}/>
           <button
             type="button"
             onClick={() => {

@@ -4,13 +4,15 @@ import { EXAM_QUESTIONS, isAllAccepted, isConceptPractice } from "../lib/questio
 import { plainMeaning, readPassage } from "../lib/plain";
 import { eligible } from "../course";
 import { MUST_KNOW_ITEMS } from "../MustKnow";
+import {ExamCaution} from "./ExamCaution";
+import {answerLabel, ChoiceGuide} from "./ChoiceGuide";
 import { FirstLesson } from "./BasicLesson";
 import { PaperExplanation } from "./PaperExplanation";
 
 export const correctionNotes:Record<string,[string,string]>={
- "49-보험업법-14":["제85조의4에 따르면 고충처리위원을 둔 경우 고객응대직원을 위한 전담 고충처리위원을 선임하거나 위촉해야 해요. 별도 기구까지 항상 둬야 한다는 표현을 확인하세요.","https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=04&joNo=0085&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
- "49-보험업법-27":["제118조에서 매월의 업무보고서를 받는 곳은 금융위원회예요. 제출 기한은 다음 달 말일이에요.","https://www.law.go.kr/lsLawLinkInfo.do?chrClsCd=010202&lsJoLnkSeq=1000735046"],
- "49-보험업법-32":["제128조에서 금융감독원의 확인과 보험요율 산출기관 또는 독립계리업자의 검증확인서를 구분하세요.","https://law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0128&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
+ "49-보험업법-14":["①에서 틀린 부분은 두 장치를 꼭 함께 두라는 말이에요. 원칙은 직원의 어려움을 늘 들어 줄 기구를 두는 거예요. 근로자참여법에 따라 고충처리위원을 둔 회사는 고객응대직원 전담 위원을 선임하거나 위촉하면 돼요.","https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=04&joNo=0085&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
+ "49-보험업법-27":["③에서 ‘다음 달 말일까지’는 맞아요. 받는 곳을 ‘금융감독원’으로 쓴 게 틀렸어요. 매월의 업무보고서는 다음 달 말일까지 금융위원회에 내요.","https://www.law.go.kr/lsLawLinkInfo.do?chrClsCd=010202&lsJoLnkSeq=1000735046"],
+ "49-보험업법-32":["②에서 검증확인서를 써 주는 곳에 ‘금융감독원’을 넣은 게 틀렸어요. 보험료와 해약환급금을 어떻게 계산하는지 검증하는 곳은 보험요율 산출기관 또는 독립계리업자예요.","https://law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0128&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
  "49-손해사정이론-35":["확정표 손해사정이론 열에서 ③을 확인했어요. 잔존물 관련 실무와 보험자가 대위로 취득하는 권리를 구분하세요. 공식 해설은 확인하지 못했어요.",firstSources(49)!.notice],
  "49-손해사정이론-37":["확정표 손해사정이론 열의 답은 ③이에요. 사고가 한 번 일어난 뒤에도 보장이 계속되는 계약을 떠올려 보세요(상법 제649조 제2항). 공식 해설은 확인하지 못했어요.",firstSources(49)!.notice]
 }
@@ -42,7 +44,7 @@ export function ConceptNote({ id, expanded }: { id: string; expanded?: boolean }
 export function AllAcceptedNote() {
   return (
     <div role="status" className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
-      <p className="font-black">모든 보기가 정답으로 인정된 문항이에요.</p>
+      <p className="font-black">이 문제는 어느 번호를 골라도 정답으로 인정됐어요. 아래 계산은 연습용이에요.</p>
       <p className="mt-1">소득을 만 원 단위로 놓고 계산해 볼까요? 가입 전에는 0.4 × √100 + 0.6 × √900 = 22예요. 가입 후에는 사고가 나든 안 나든 소득이 400만 원이므로 효용은 √400 = 20이에요.</p>
     </div>
   );
@@ -106,7 +108,7 @@ const readingTips:Record<string,string> = {
   "48-손해사정이론-3":"④의 교부·명시의무는 어떤 조건으로 계약하는지 알리는 절차예요. 사고를 이용해 이익을 얻으려는 유인을 막는다는 질문과 거리가 멀어요.",
   "48-손해사정이론-17":"낡은 물건을 새것으로 교체하는 장면을 떠올리세요. 대체에 드는 비용을 묻는데, ②는 새것으로 바꾸면서 생긴 이익만큼 차감하는 항목이에요.",
   "48-손해사정이론-21":"현물급여는 돈 대신 서비스나 물건을 받는 방식이에요. 이 문제는 국민연금에서 연금액을 돈으로 지급받는 점을 구별해요.",
-  "48-손해사정이론-23":"③에서 5등급이라고 판단한 단서는 ‘일정 부분 다른 사람의 도움’뿐이에요. 이 표현이 5등급을 설명하는지 묻는 문제이며, ③은 잘못된 설명으로 고르는 보기예요.",
+  "48-손해사정이론-23":"③은 4등급의 설명을 5등급에 붙여서 틀렸어요. 4등급은 일상생활에 다른 사람의 도움이 일정 부분 필요하고 인정점수가 51점 이상 60점 미만일 때예요. 5등급은 법에서 정한 치매환자 중 45점 이상 51점 미만인 경우예요.",
   "48-손해사정이론-26":"사고 한 건당 손해액은 90,000 − 10,000 = 80,000원이에요. 두 유형의 비중으로 평균을 내면 사고확률은 0.4 × 0.2 + 0.6 × 0.4 = 0.32예요. 손해율 100%가 되는 보험료는 80,000 × 0.32 = 25,600원이에요.",
   "48-손해사정이론-27":"미가입 시 기대효용은 A가 0.8 × 300 + 0.2 × 100 = 260, B가 0.6 × 300 + 0.4 × 100 = 220이에요. 전부보험에 들면 두 유형 모두 남는 자산은 90,000 − 22,000 = 68,000원이고 효용은 √68,000 ≈ 260.77이에요. 두 유형 모두 가입하는 쪽이 더 커요.",
   "48-손해사정이론-35":"사례에서 차남은 장남에게 전 재산이 넘어간 뒤 자신의 몫을 돌려달라고 해요. 상속인을 대신하는지보다 이미 넘어간 재산의 일부를 반환받으려는 목적에 주목하세요.",
@@ -118,7 +120,7 @@ const readingTips:Record<string,string> = {
   "49-손해사정이론-28":"물가 상승에 따른 가치 변화와 중간이자 공제를 나누어 보세요. 같은 이율에서 2년간 단리 5%의 할인 분모는 1.10, 복리 5%의 할인 분모는 1.1025예요. 같은 금액을 더 작은 수로 나누면 현재가치는 더 커져요.",
   "49-손해사정이론-29":"구직, 취업 촉진, 육아휴직을 먼저 묶어 보세요. 이 문제에서는 ④ 재활급여가 고용보험 급여에서 제외되는 항목이에요.",
   "49-손해사정이론-34":"두 보험의 가입금액을 합하면 4,000만 원이에요. 문제에서 비례분담한다고 했으니 실제 손해액 1,200만 원을 1,500 대 2,500으로 나눠요. A는 1,200 × 3/8 = 450만 원, B는 1,200 × 5/8 = 750만 원이에요.",
-  "49-손해사정이론-40":"보험금액을 1억 원으로 둔 채 복구비가 1억 원에서 1억 2천만 원으로 올랐다고 해 보세요. 보장과 복구비의 차이가 2천만 원으로 커지므로 ‘축소’에 주의하세요.",
+  "49-손해사정이론-40":"보험금액을 1억 원으로 둔 채 복구비가 1억 원에서 1억 2천만 원으로 올랐다고 해 보세요. 처음에는 차이가 없었는데 이제 2천만 원이 부족해요. 그래서 ②처럼 차이가 줄어든다(축소)고 하면 틀려요. 이 예에서는 차이가 커져요.",
 };
 
 function StudyNotes({ question:q }: { question:Question }) {
@@ -137,12 +139,12 @@ function StudyNotes({ question:q }: { question:Question }) {
   </div>;
   const facts = relatedFacts(q);
   if (facts.length) return <div className="space-y-3">
-    <h4 className={subhead}>관련 교재 풀이</h4>
+    <h4 className={subhead}>이 문제와 함께 외울 내용</h4>
     {facts.map(item => <div key={item.key} className="space-y-1">
       <b>{item.title}</b>
       <p>{item.answer}</p>
       <p>{item.easy}</p>
-      <p className={muted}>{item.trap}</p>
+      <ExamCaution itemKey={item.key} tip={item.trap} collapsible/>
       <div className={muted}>{item.source}</div>
     </div>)}
   </div>;
@@ -162,15 +164,12 @@ function StudyNotes({ question:q }: { question:Question }) {
 }
 
 // 원문을 다시 가져오지 않고 현재 시험지에서 이미 판독된 네 보기만 비교한다.
-function ReadChoices({paragraphs,answers,picked}:{paragraphs?:string[];answers:readonly number[];picked?:number}){
+function ReadChoices({paragraphs,answers,picked,stem}:{paragraphs?:string[];answers:readonly number[];picked?:number;stem?:string}){
   const lines=paragraphs?.filter(x=>/^[①②③④]/.test(x))??[]
   if(lines.map(s=>s[0]).join("")!=="①②③④" || lines.some(s=>s.length<2))return null
-  const stem=paragraphs?.[0]?.replace(/\s/g,"")??""
-  const negative=/(?:옳지않|틀린것|잘못된것|적절하지않|해당하지않|바르지않|아닌것|다른것|거리가먼)/.test(stem)
   return <div className="space-y-2">
-    {negative&&<p className="font-bold text-[var(--accent)]">예외나 틀린 설명을 찾는 문제입니다. 정답 보기를 그대로 외우지 마세요.</p>}
-    {answers.map(n=><p key={n}><b>정답 보기</b><br/>{lines[n-1]}</p>)}
-    {picked&&!answers.includes(picked)&&<p><b>내가 고른 보기</b><br/>{lines[picked-1]}</p>}
+    {answers.map(n=><p key={n}><b>{answerLabel(stem)}</b><br/>{lines[n-1]}</p>)}
+    {picked&&!answers.includes(picked)&&<p><b>내가 고른 보기 · 오답</b><br/>{lines[picked-1]}</p>}
   </div>
 }
 
@@ -180,7 +179,7 @@ export function FirstAnswer({ year, round, subject, no, picked, answer, seen, re
   const practice = answer.kind === "practice";
   const accepted = answer.kind === "accepted";
   const answers = answer.kind === "graded" ? answer.answers : undefined;
-  const negative = question?.stem.match(/옳지 않은|올바르지 않은|틀린|적절하지 않은|잘못된|해당하지 않는|거리가 (?:가장 )?먼|아닌 것|맞지 않는|옳지 아니한|볼 수 없는|제공하지 않는/);
+  const stem = question?.stem ?? paragraphs?.find(line => line.trimStart().startsWith(no + "."));
   return <div className="mt-3 min-w-0 [overflow-wrap:anywhere]">
     <button type="button" aria-expanded={open}
       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[var(--tint)] px-3 py-2 font-black text-[var(--accent)]"
@@ -197,24 +196,24 @@ export function FirstAnswer({ year, round, subject, no, picked, answer, seen, re
         <span>내 답 {picked ? labels[picked - 1] : "미응답"}</span>
         <span className={subhead}>{practice ? "확정답안 ① · 개념 연습 · 비채점" : accepted ? "전항 인정 · 채점 제외" :
           answers ? "정답 " + answerMarks(answers) : "확정답안 미확인"}</span>
-        {answers && picked && <span className={muted}>{answers.includes(picked) ? "맞았어요" : "오답"}</span>}
+        {answers && picked && <span className={muted}>{answers.includes(picked) ? "맞았어요" : "오답 · 다른 보기를 골랐어요"}</span>}
       </div>
-      {answers && answers.length > 1 && <p className={muted}>복수 정답이에요. 인정된 보기 중 하나를 골랐다면 정답으로 계산해요.</p>}
+      {answers && <ChoiceGuide stem={stem}/>}
+      {answers && answers.length > 1 && <p className={muted}>복수 정답이에요. 위에 적힌 정답 중 하나만 골라도 맞아요.</p>}
+      {accepted && <p>어느 번호를 골라도 인정된 문제예요. 앱에서는 점수에 넣지 않아요.</p>}
+      {practice && <p>정답표에는 ①로 적혀 있어요. 그런데 표의 확률을 더하면 1이 넘어가요. 계산 방법만 연습하고 점수에는 넣지 않아요.</p>}
       {answer.kind!=="unknown" && <FirstLesson id={[round,subject,no].join("-")} />}
-      {!question&&answers&&<ReadChoices paragraphs={paragraphs} answers={answers} picked={picked}/>}
+      {!question&&answers&&<ReadChoices paragraphs={paragraphs} answers={answers} picked={picked} stem={stem}/>}
       {question ? <>
         {answers && <div className="space-y-2">
-          {negative &&
-            <div className={muted}>문제의 <b>‘{negative[0]}’</b>에 주의하며 보기를 비교해 보세요.</div>}
-          {answers.map(n => <p key={n}><b className={subhead}>{labels[n - 1]} 정답 보기</b><br/>{question.choices[n - 1]}</p>)}
-          {picked && !answers.includes(picked) && <p><b>{labels[picked - 1]} 내가 고른 보기</b><br/>{question.choices[picked - 1]}</p>}
+          {answers.map(n => <p key={n}><b className={subhead}>{labels[n - 1]} {answerLabel(stem)}</b><br/>{question.choices[n - 1]}</p>)}
+          {picked && !answers.includes(picked) && <p><b>{labels[picked - 1]} 내가 고른 보기 · 오답</b><br/>{question.choices[picked - 1]}</p>}
         </div>}
         <div className={muted}>제{round}회 보험개발원 확정답안과 대조했어요. 아래 풀이는 학습용이에요.</div>
         <FirstSource round={round} />
         <StudyNotes question={question} />
       </> : answers || accepted ? <div className={muted}>
-        {accepted ? "모든 보기를 인정한 문항이라 정답률에서 제외해요." :
-          `제${round}회 손해사정사 정답표의 ${subject} 열에서 ${no}번을 확인하세요.`}
+        {answers && `제${round}회 손해사정사 정답표의 ${subject} 열에서 ${no}번을 확인하세요.`}
         {round === 39 && subject === "손해사정이론" && no === 40 && <p className="mt-2">
           보험개발원 자료실 한글 파일의 본문은 ③에서 끝나요. 앱 시험지와 별도 사본에는 ③ 500억 원, ④ 600억 원까지 있어요.
           확정답안은 ③이에요.

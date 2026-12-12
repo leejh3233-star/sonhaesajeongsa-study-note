@@ -36,6 +36,14 @@ import {
   segmentText,
 } from "./text";
 
+// 기존 traps 문자열 배열과 이전 저장 형식을 유지하고 새 비교만 세 줄로 구별한다.
+const comparisonGuide=[
+  "시험에서 고를 보기와 보기 속 말의 사실 여부를 구분하세요. 옳지 않은 것을 고르면 ‘정답으로 고르는 이유’와 ‘틀린 부분’을 따로 쓰세요.",
+  "traps에는 근거가 분명할 때만 연습용 문장을 만들어 넣으세요. 한 항목은 줄바꿈한 세 줄로 작성하고 다음 순서를 지키세요.",
+  "틀린 예시 · 잘못된 문장 한 개\n틀린 이유 · 잘못 바꾼 한 단어나 숫자와 이유\n맞는 설명 · 조건과 단위를 되살린 정확한 문장",
+  "실제 기출 문구라고 주장하지 마세요. 올바른 문장을 틀린 예시로 표시하지 마세요. 확신이 없으면 빈 배열을 반환하세요.",
+].join("\n");
+
 // 과목을 지정했을 때는 같은 과정의 다른 과목에 등장하는 동음이의어도 제외한다.
 function glossaryFor(text: string, subject: string, limit = 8): string {
   const terms = materialTerms(text,subject).filter(t => t.subject === subject).slice(0, limit);
@@ -122,6 +130,7 @@ export async function decodePassageText(
     [
       materialGuide(subject, trimmed),
       EASY_STYLE,
+      comparisonGuide,
       "annotations에는 핵심 용어의 쉬운 뜻과 이 문제에서의 역할을 담으세요. 단순 설명이면 적용 예를 들고, 문제라면 보기별 note에 판단 이유를 쓰고 answerWhy에 풀이 과정을 번호와 줄바꿈으로 구분하세요. 원문을 그대로 반복하지 마세요.",
       "partEasy에는 원문 조각 번호 순서대로, 각 조각만 쉬운 말로 바꿔 넣으세요. 화면에서 원문 조각 바로 아래에 그 쉬운 말이 나옵니다. 조각에 없는 내용을 섞지 마세요.",
       "조건, 예외(다만 뒤), 부정 표현, 숫자·기간, 주어는 절대 빠뜨리거나 뒤집지 마세요.",
@@ -154,6 +163,7 @@ export async function decodePhotoImage(args: {
     system: [
       materialGuide(args.subject,hints),
       EASY_STYLE,
+      comparisonGuide,
       "annotations에는 핵심 용어별 쉬운 뜻과 지문 속 역할을 적으세요. 문제라면 보기별 note에 참·거짓과 이유를, answerWhy에 번호별 풀이와 계산 및 결론을 줄바꿈으로 구분하세요. 원문과 해설을 분리하세요.",
       "사진 글자를 읽을 때 숫자·기간·부정 표현을 틀리지 마세요. 흐릿해서 확실하지 않은 부분은 extractedText에 [?]로 표시하세요.",
       "조건, 예외(다만 뒤), 부정 표현, 숫자·기간, 주어는 절대 빠뜨리거나 뒤집지 마세요.",
@@ -232,6 +242,7 @@ export async function breakdownQuestionText(
       courseInstruction(question.subject),
       ruleInstruction(ruleFor({stage:1,year:question.year,subject:question.subject,number:question.no})),
       EASY_STYLE,
+      comparisonGuide,
       "partEasy에는 문제 원문 조각 번호 순서대로, 각 조각만 쉬운 말로 바꿔 넣으세요. 화면에서 원문 조각 바로 아래에 그 쉬운 말이 나옵니다. 나중에 원문만 봐도 쉬운 뜻이 떠오르는 게 목표예요.",
       "choices는 보기 ①②③④ 순서대로, easy에는 그 보기만 쉬운 말로 바꾸세요.",
       "verdict에는 보기별 판단과 그 이유를 분리해 쓰세요. 틀린 문장은 어느 단어를 바꾸면 맞는지 설명하세요. answerWhy에는 원칙과 지문 적용, 결론을 빈 줄로 나누고 계산식을 독립된 줄에 두세요. 한글 띄어쓰기와 문장 뒤 공백을 지키고 마크다운이나 표는 쓰지 마세요.",

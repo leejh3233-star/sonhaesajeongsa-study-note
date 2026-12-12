@@ -1,10 +1,12 @@
-# 손해사정사 공부노트 2.5.0
+# 손해사정사 공부노트 2.5.1
 
 2027년 수험 준비용 통합판이다. 제49회 시험 방식은 2026년 기준이다. 2027년 일정은 확정해서 넣지 않았다. 2.2.4에서 기출·해설과 계정 연동을 보완했다. 원본 `src/data`와 기존 기록을 덮어쓰지 않는다.
 
-[로컬 미리보기](http://127.0.0.1:43178/) · [2.5.0 변경 및 검증 범위](docs/REVIEW-2.5.0.md) · [운영 주소](https://sonhaesajeongsa-study-note.vercel.app/) · [학습 순서](docs/PROJECT-GUIDE.md) · [기출 정답 대조](docs/REVIEW-EXAMS.md) · [1차 검토](docs/REVIEW-FIRST.md) · [신체 2차 검토](docs/REVIEW-BODY.md)
+[로컬 미리보기](http://127.0.0.1:43178/) · [2.5.1 변경 및 검증 범위](docs/REVIEW-2.5.1.md) · [운영 주소](https://sonhaesajeongsa-study-note.vercel.app/) · [학습 순서](docs/PROJECT-GUIDE.md) · [기출 정답 대조](docs/REVIEW-EXAMS.md) · [1차 검토](docs/REVIEW-FIRST.md) · [신체 2차 검토](docs/REVIEW-BODY.md)
 
 ## 기능과 범위
+
+- **퀴즈 · 빈칸**에서는 내가 고른 오답과 빈칸에 채운 정답을 글과 색으로 구별한다. 숫자·관계 문제는 시험에서 바꿔 물을 수 있는 **틀린 예시 → 왜 틀렸을까요? → 맞는 설명**을 함께 보여 준다. **필수 암기** 카드에서는 같은 비교를 펼쳐 본다. 틀린 예시는 연습용으로 만든 문장이다.
 
 - **기출 → 한 문제씩 풀기**에서 2014~2026년 시험지 156개로 1차 1,560문항과 2차 954문항을 푼다. 1차 제37~49회는 시험 당시 보험개발원 확정답안 기준으로 1,552문항을 채점한다. 복수 정답 7문항은 인정된 보기 중 하나를 고르면 맞는다. 전항 인정 7문항과 제48회 손해사정이론 37번은 점수에서 제외한다.
 - **답안·해설 보기**에서 1차는 내 답과 정답, 보험개발원 확정 공지와 자료실을 확인한다. API 키 없이 282문항의 개별 해설과 1,278문항의 주제별 핵심 개념을 읽을 수 있다. 2차는 답안 작성 순서와 민간 자료인 기출콕 해설 링크 1,292개를 제공한다. 제48·49회의 152문항은 학습용 예시 답안 32개와 문항별 추가 풀이 120개로 구성했다. 나머지 802문항에는 주제별 개념을 연결했다. 법령·판례·약관 등의 적용 시점을 별도로 대조한 문항은 1차 5개, 2차 13개다. 공식 해설이나 실시간 개정 정보로 사용하지 않는다.
@@ -33,6 +35,7 @@ npm run preview -- --host 127.0.0.1 --port 43178 --strictPort
 
 - `bun run build`는 TypeScript, 교재 구조·정답·배점·복습 간격 검사, Vite 빌드를 실행한다. `dist`가 정적 파일 폴더다. 시험지 자동 열기에는 API도 배포한다. 기본 학습에는 필수 환경 변수가 없다. `bun run portable`은 같은 빌드를 거쳐 프로젝트 루트에 단일 파일을 만든다. `node scripts/portable.mjs ../공부노트.html`로 이미 빌드된 앱에서 따로 만들 수도 있다.
 - `npm install`, `npm run dev`로도 개발할 수 있다. Bun이 없는 로컬 환경은 자료 검사를 건너뛰며 경고한다. Vercel 빌드에선 검사를 생략하지 않는다.
+- `node scripts/qa/clarity.cjs 공부노트.html`로 전체 필수 암기와 숫자·관계 빈칸의 문구, 정오 표시, 점수, 이전 퀴즈 복원과 최대 글자·줄 간격을 검사한다. Bun과 Playwright, 빌드된 단일 HTML을 사용한다.
 - `node scripts/qa/ai-materials.cjs work/sheets 공부노트.html`로 기기 내 스캔 인식, 등록 시험지 연결, 전송 범위, 근거 없는 주장의 보류와 풀이 기록을 모의 검사한다. `bun scripts/check-study-context.ts`로 과목별 검색과 쪽별 대조를 확인한다.
 - `node scripts/qa/answers.cjs PDF폴더`에서 1차 정답·비채점, 2차 예시, 해설 열람과 모의 AI의 문항 간 분리를 확인한다. 브라우저 검사는 별도 Playwright 설치와 Chromium이 필요하다. `CHROME_BIN`에 브라우저 실행 경로를 지정하고 `node scripts/qa/mobile.cjs 공부노트.html`, `node scripts/qa/paired.cjs 공부노트.html`, `node scripts/qa/pwa.cjs`로 재실행한다. `node scripts/qa/study-time.cjs`는 한국 시간 자정·배경 전환·두 탭·수동 입력·백업을 검사한다. `node scripts/qa/questions.cjs PDF폴더`는 `src/examRegions.json`의 키에 .pdf를 붙인 파일 156개가 필요하다. 빌드 후 `node scripts/qa/practical.cjs`로 9과목의 실전 목차와 재물·차량의 약술 전환, 진도와 이전 초안 복원을 검사한다. 테스트는 새 브라우저 문맥을 사용한다.
 - `node scripts/qa/basic-lessons.cjs 공부노트.html`은 시험지를 넣어 만든 단일 HTML에서 1차 필터 전환, 비채점과 2차 계산식을 외부 연결 없이 확인한다.

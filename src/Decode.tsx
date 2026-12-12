@@ -1,6 +1,7 @@
 import {AiStudyHistory} from "./components/AiStudyHistory"
 import {PdfStudy} from "./components/PdfStudy"
 import {AnswerText} from "./components/AnswerText"
+import {ChoiceGuide, TrapNotes} from "./components/ChoiceGuide"
 import {LocalPhoto} from "./components/LocalPhoto"
 import {readPassage as lookup} from "./lib/plain"
 import {PlainMeaning} from "./components/PlainMeaning"
@@ -59,10 +60,10 @@ const PRACTICE: { label: string; subject: string; text: string }[] = [
 const SPEECH: [string, string][] = [
   ["다만 ~ 그러하지 아니하다", "그런데 이럴 때는 예외예요"],
   ["~하여야 한다", "꼭 해야 해요 (의무)"],
-  ["~할 수 있다", "해도 되고 안 해도 돼요 (선택)"],
+  ["~할 수 있다", "조건이 맞으면 할 수 있어요. ‘꼭 해야 한다’와 구별해요."],
   ["~하지 아니하면", "~하지 않으면"],
-  ["~로 본다 (간주)", "실제로 아니어도 그런 셈 쳐요"],
-  ["추정한다", "일단 그렇다고 보되, 반대 증거로 뒤집기 가능"],
+  ["~로 본다 (간주)", "법에서 정한 조건에 맞으면 그렇게 취급해요."],
+  ["추정한다", "일단 그렇다고 봐요. 반대 증거가 있으면 달라질 수 있어요."],
   ["준용한다", "다른 조문 규칙을 빌려다 써요"],
   ["대항하지 못한다", "상대에게 그 주장을 못 해요"],
   ["소급하여 효력을 잃는다", "정해진 과거 시점부터 효력이 없어져요"],
@@ -497,8 +498,7 @@ export function Decode({
       <section aria-label="법률 말투 번역표" className="mt-8">
         <h3 className="text-lg font-black">법률 말투 번역표</h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          수험서 문장이 어렵게 느껴지는 건 이 말투 때문인 경우가 많아요. 이
-          표만 알아도 문장이 훨씬 잘 읽혀요.
+          굵은 글씨가 시험 표현이에요. 바로 아래에 있는 쉬운 말로 바꿔 읽어 보세요.
         </p>
         <dl className="mt-3 grid gap-2 sm:grid-cols-2">
           {SPEECH.map(([hard, easy]) => (
@@ -516,10 +516,10 @@ export function Decode({
         <div className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
           <p className="font-black">긴 문장 읽는 순서</p>
           <ol className="mt-2 grid gap-1.5 leading-relaxed text-[var(--dim)]">
-            <li>1. 주어 찾기 — 누가 하는 일인지 먼저 동그라미 쳐요.</li>
-            <li>2. 부정 표현 찾기 — “아니하다, 못한다, 없다”에 밑줄 쳐요.</li>
-            <li>3. 숫자·기간 찾기 — 개월, 년, 비율은 시험 함정 1순위예요.</li>
-            <li>4. “다만” 뒤 읽기 — 예외가 진짜 답인 경우가 많아요.</li>
+            <li>1. 질문의 끝을 봐요. ‘옳은 것’은 맞는 말, ‘옳지 않은 것’은 틀린 말을 골라요.</li>
+            <li>2. 누가 무엇을 해야 하나요? ‘해야 한다’와 ‘할 수 있다’를 구별해요.</li>
+            <li>3. 숫자는 단위와 함께 읽어요. ‘3개월’과 ‘3년’은 달라요.</li>
+            <li>4. ‘다만’ 뒤에는 앞의 규칙과 달라지는 조건이 있어요. 이 문제에도 그 조건이 있는지 살펴요.</li>
           </ol>
         </div>
       </section>
@@ -692,7 +692,7 @@ function PassageResult({
                   <p className="mt-1 leading-relaxed">{a.easy}</p>
                   {a.here && (
                     <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-                      이 지문에서는: {a.here}
+                      <b>이 글에서 쓰인 뜻</b> · {a.here}
                     </p>
                   )}
                   {known ? (
@@ -717,14 +717,16 @@ function PassageResult({
 
       {r.questionAsk && (
         <>
-          <h3 className="mt-6 font-black">이 문제가 묻는 것</h3>
+          <h3 className="mt-6 font-black">무엇을 고르거나 구해야 할까요?</h3>
           <p className="mt-2 font-bold leading-relaxed">{r.questionAsk}</p>
         </>
       )}
 
       {r.choices.length > 0 && (
         <>
-          <h3 className="mt-6 font-black">{r.choices.some(c=>c.original) ? "보기 원문 ↔ 쉬운 말" : "보기별 쉬운 풀이"}</h3>
+          <h3 className="mt-6 font-black">보기마다 뜻과 이유 확인하기</h3>
+          <ChoiceGuide stem={passage.original}/>
+          <p className="mt-2 text-sm text-[var(--dim)]">‘보기의 뜻’은 보기 내용을 쉽게 쓴 거예요. 틀린 내용도 그대로 풀어 쓸 수 있어요.</p>
           <ol className="mt-3 grid gap-2.5">
             {r.choices.map((c) => (
               <li
@@ -754,13 +756,13 @@ function PassageResult({
                   }}
                 >
                   <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-black text-[var(--on-accent)]">
-                    쉬운 말{!c.original && ` ${c.label}`}
+                    보기의 뜻{!c.original && ` ${c.label}`}
                   </span>
                   <p className="mt-1.5 text-[17px] font-bold leading-[1.85]">
                     {c.easy}
                   </p>
                   {c.note && (
-                    <div className="mt-2 text-[var(--dim)]"><AnswerText text={c.note}/></div>
+                    <div className="mt-2 text-[var(--dim)]"><b>판단할 때 볼 점</b><AnswerText text={c.note}/></div>
                   )}
                 </div>
               </li>
@@ -776,21 +778,12 @@ function PassageResult({
             background: "color-mix(in srgb, var(--mint) 14%, var(--surface))",
           }}
         >
-          <h3 className="font-black">그래서, 왜 이게 정답일까요?</h3>
+          <h3 className="font-black">AI가 제안한 답과 이유</h3>
           <div className="mt-2"><AnswerText text={r.answerWhy}/></div>
         </div>
       )}
 
-      {r.traps.length > 0 && (
-        <>
-          <h3 className="mt-6 font-black text-[var(--coral)]">여기서 헷갈리기 쉬워요</h3>
-          <ul className="mt-2 grid gap-1.5 leading-relaxed">
-            {r.traps.map((t, i) => (
-              <li key={i}>· {t}</li>
-            ))}
-          </ul>
-        </>
-      )}
+      <TrapNotes items={r.traps}/>
 
       {r.keywords.length > 0 && (
         <>
@@ -809,8 +802,7 @@ function PassageResult({
       )}
 
       <p className="mt-6 text-sm leading-relaxed text-[var(--dim)]">
-        풀이는 이해를 돕기 위한 거예요. 숫자·기간·예외처럼 시험 답이 갈리는
-        부분은 책의 조문으로 한 번 더 확인하세요.
+        AI도 틀릴 수 있어요. 문제의 숫자와 조건을 다시 보고, 시험 정답은 그 회차의 확정답안에서 확인하세요.
       </p>
     </article>
   );

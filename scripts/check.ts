@@ -177,6 +177,24 @@ if(!which){
  const {ALL_TERMS,TERMS,NEW_CARDS}=await import('../src/lib/catalog')
  const {MUST_KNOW_ITEMS}=await import('../src/MustKnow')
  const {NUMBER_BLANKS}=await import('../src/BlankQuiz')
+ const {cautionFor,cautions}=await import('../src/lib/examCautions')
+ const {choiceGuide}=await import('../src/components/ChoiceGuide')
+ assert.equal(Object.keys(cautions).length,88)
+ assert.equal(choiceGuide("설명으로 옳지 않은 것은?")?.label,"틀린 설명")
+ assert.equal(choiceGuide("설명으로 옳은 것은?")?.label,"맞는 설명")
+ assert.equal(choiceGuide("모두 얼마인가?"),undefined)
+ assert.equal(choiceGuide("손해율 상승 요인으로 보기 어려운 것은?")?.label,"조건에 맞지 않는 보기")
+ assert.equal(choiceGuide("괄호 안의 숫자를 모두 합한 것으로 옳은 것은?")?.label,"숫자의 합")
+ assert.equal(choiceGuide("틀린 것은 모두 몇 개인가?")?.label,"틀린 설명의 개수")
+ assert.equal(choiceGuide("아닌 것은? 옳은 것은?"),undefined)
+ for (const f of MUST_KNOW_ITEMS){
+   const c=cautionFor(f.key)
+   assert(c&&c.wrong.trim()&&c.why.trim()&&c.right.trim(),f.key)
+   assert.notEqual(c.wrong,c.right)
+   assert(!c.wrong.includes("실제 기출"),f.key)
+   assert(f.easy&&f.trap&&f.source,f.key)
+ }
+ const normalizeAnswer=(s:string)=>s.normalize("NFKC").replace(/[\s,·]/g,"")
  const {TOPICS}=await import('../src/Second')
  const {lessons,practiceTopics}=await import('../src/Practical')
  const {update,kday}=await import('../src/lib/review')
@@ -188,6 +206,10 @@ if(!which){
  for(const c of NEW_CARDS){assert(c.trap&&c.exam&&c.url);if(c.item)assert(q.some(p=>p.subject===c.subject&&p.round+'-'+p.number===c.item), c.key)}
  for(const f of MUST_KNOW_ITEMS)assert(eligible(f.subject)||f.subject==='2차 공통'&&TRACK==='신체')
  for(const b of NUMBER_BLANKS){
+  const c=cautionFor(b.itemKey,b.answer)
+  assert(c&&c.wrong!==c.right&&c.why.trim(),b.itemKey)
+  assert(normalizeAnswer(c.right).includes(normalizeAnswer(b.answer)),b.itemKey+" 정정 문장에 빈칸 답이 없어요 · "+b.answer)
+  assert.equal(b.sentence.split("___").length,2,b.itemKey)
   assert.equal(new Set(b.options).size,4);assert(b.options.includes(b.answer));assert(MUST_KNOW_ITEMS.some(f=>f.key===b.itemKey))
  }
  if(TRACK!=='공통')for(const subject of SUBJECTS){

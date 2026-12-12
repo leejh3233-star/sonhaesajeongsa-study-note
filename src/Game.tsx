@@ -2,6 +2,7 @@ import { choices as SUBJECTS, SUBJECTS as available, TRACK, label } from "./cour
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { MUST_KNOW_ITEMS } from "./MustKnow";
+import { ExamCaution } from "./components/ExamCaution";
 import extraFacts from "./extraFacts.json";
 import { book } from "./lib/review";
 import { getMustKnowProgress } from "./lib/store";
@@ -129,7 +130,8 @@ interface Question {
   answerIdx: number;
   title: string; // 틀렸을 때 복습 목록에 보여 줄 이름
   easy: string;
-  note: string; // 숫자 함정 설명 등
+  note: string; // 정답을 이해하는 데 필요한 쉬운 설명
+  tip?: string;
 }
 
 function termQuestion(pool: GameTerm[], all: GameTerm[], used: Set<string>): Question {
@@ -189,7 +191,8 @@ function makeNumber(item: Fact): Question {
     answerIdx: options.indexOf(item.answer),
     title: item.title,
     easy: item.answer,
-    note: [item.easy, item.trap].filter(Boolean).join(" "),
+    note: item.easy,
+    tip: item.trap,
   };
 }
 
@@ -282,8 +285,9 @@ function ResultCard({
             {wrongs.map((q) => (
               <li key={q.key} className="text-sm leading-relaxed">
                 <span className="font-black">{q.title}</span>
-                <span className="text-[var(--dim)]"> — {q.easy}</span>
-                {q.note && <span className="block text-[var(--coral)]">{q.note}</span>}
+                <span className="correctText block"><strong>{q.tip ? "✓ 정답" : "뜻"}</strong>　{q.easy}</span>
+                {q.note && <span className="block">{q.note}</span>}
+                {q.tip && <ExamCaution itemKey={q.key} tip={q.tip} collapsible/>}
               </li>
             ))}
           </ul>
@@ -350,16 +354,18 @@ function NumberReview({ items, onAnswer, onHub }: {
                 onAnswer(q.key, correct);
               }}
               className={`rounded-2xl px-4 py-3.5 text-left font-bold leading-snug ${
-                picked !== null && i === q.answerIdx ? "bg-[var(--mint)] text-white"
-                  : i === picked ? "bg-[var(--coral)] text-white" : "bg-[var(--surface2)]"
+                picked !== null && i === q.answerIdx ? "answerChip"
+                  : i === picked ? "mistakeChip" : "bg-[var(--surface2)]"
               }`}>
               {option}{picked !== null && i === q.answerIdx ? " ✓" : i === picked ? " ✕" : ""}
             </button>
           ))}
         </div>
         {picked !== null && <div role="status" className="mt-4 text-sm leading-relaxed">
-          <b>{picked === q.answerIdx ? "맞았어요!" : "정답은 " + q.easy}</b>
-          <p>{q.note}</p>
+          {picked !== q.answerIdx && <p className="pickedWrong"><strong>✕ 내가 고른 오답</strong>　{q.options[picked]}</p>}
+          <p className="correctText"><strong>{picked===q.answerIdx?"✓ 맞혔어요!":"✓ 정답"}</strong>　{q.easy}</p>
+          <p><strong>쉽게 말하면</strong>　{q.note}</p>
+          <ExamCaution itemKey={q.key} tip={q.tip}/>
         </div>}
       </div>
       {picked !== null && <button type="button" className="launch" onClick={() => {
@@ -670,9 +676,9 @@ function ChoiceGame({
                 const isPicked = i === picked;
                 let cls = "bg-[var(--surface2)]";
                 if (picked !== null && isAnswer)
-                  cls = "bg-[var(--mint)] text-white";
+                  cls = "answerChip";
                 else if (picked !== null && isPicked)
-                  cls = "game-shake bg-[var(--coral)] text-white";
+                  cls = "game-shake mistakeChip";
                 return (
                   <button
                     key={`${question.key}-${i}`}
@@ -690,10 +696,8 @@ function ChoiceGame({
             </div>
             {picked !== null && picked !== question.answerIdx && (
               <p role="status" className="mt-3 text-sm font-bold leading-relaxed">
-                {question.title} — {question.easy}
-                {question.note && (
-                  <span className="block text-[var(--coral)]">{question.note}</span>
-                )}
+                <span className="correctText">✓ 정답　{question.options[question.answerIdx]}</span>
+                <span className="block text-[var(--dim)]">게임이 끝나면 틀린 문제를 다시 볼 수 있어요.</span>
               </p>
             )}
           </>
@@ -894,7 +898,7 @@ function MatchGame({
           const isWrong = wrongPair.has(tile.id);
           let cls = "bg-[var(--surface)]";
           if (isMatched) cls = "bg-[var(--mint)] text-white opacity-45";
-          else if (isWrong) cls = "game-shake bg-[var(--coral)] text-white";
+          else if (isWrong) cls = "game-shake mistakeChip";
           else if (isPicked) cls = "bg-[var(--accent)] text-[var(--on-accent)]";
           return (
             <button

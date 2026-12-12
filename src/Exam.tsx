@@ -1,4 +1,5 @@
 import {AnswerText} from "./components/AnswerText"
+import {answerLabel, ChoiceGuide, TrapNotes} from "./components/ChoiceGuide"
 import {FirstLesson} from "./components/BasicLesson"
 import {PlainMeaning} from "./components/PlainMeaning"
 import {RuleNote} from "./components/RuleNote"
@@ -456,7 +457,7 @@ export function Exam({
             ` · 정답률 ${Math.round((correctCount / solved.length) * 100)}%`}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
-          개념 연습과 전항 인정 {questions.length - gradable.length}문항은 풀이 수와 정답률에서 제외해요. 전체에서 해설을 읽을 수 있어요.
+          계산 방법만 연습하는 문제와 모든 답을 인정한 문제는 모두 {questions.length - gradable.length}개예요. 점수에 넣지 않아요. ‘전체’에서 해설을 볼 수 있어요.
         </p>
         <div className="mt-3 grid gap-2">
           {SUBJECTS.map((s) => {
@@ -627,6 +628,9 @@ export function Exam({
             <p className="text-lg font-black leading-[1.8]">
               {highlight(current.stem, highlightWords)}
             </p>
+            {!ungraded && <ChoiceGuide stem={current.stem}/>}
+            {isAllAccepted(current.id) && <p className="mt-2">이 문제는 어떤 번호를 골라도 정답으로 인정됐어요. 아래에서 계산 방법을 살펴보세요.</p>}
+            {isConceptPractice(current.id) && <p className="mt-2">정답표에는 ①로 적혀 있어요. 표의 확률을 모두 더하면 1.1이라서 점수에 넣지 않고 계산 방법만 연습해요.</p>}
             {current.passage && <Passage q={current} words={highlightWords} />}
 
             {currentTerms.length > 0 && (
@@ -694,22 +698,23 @@ export function Exam({
                 const answered = currentPicked !== null;
                 let cls = "bg-[var(--surface2)]";
                 if (answered && isAnswer)
-                  cls = "bg-[var(--mint)] text-white";
+                  cls = "bg-[var(--tint)] ring-2 ring-inset ring-[var(--accent)]";
                 else if (answered && isPicked)
-                  cls = "bg-[var(--coral)] text-white";
+                  cls = "bg-[var(--surface2)] ring-2 ring-inset ring-[var(--coral)]";
                 else if (answered) cls = "bg-[var(--surface2)]";
                 return (
                   <button
                     key={n}
                     type="button"
                     aria-label={`보기 ${n}번 고르기`}
+                    aria-pressed={isPicked}
                     onClick={() => choose(current, n)}
                     className={`rounded-2xl px-4 py-3.5 text-left font-bold leading-[1.8] ${cls}`}
                   >
                     <span className="mr-2 font-black">{LABELS[i]}</span>
                     {highlight(choice, highlightWords)}
-                    {answered && isAnswer && " ✓ 정답"}
-                    {answered && isPicked && !isAnswer && " ✕ 내가 고른 답"}
+                    {answered && isAnswer && <b className="mt-2 block text-[var(--accent)]">{isPicked && "내 답 · "}{answerLabel(current.stem)}</b>}
+                    {answered && isPicked && !isAnswer && <b className="mt-2 block">내 답 · 오답</b>}
                   </button>
                 );
               })}
@@ -723,18 +728,12 @@ export function Exam({
             {currentPicked !== null && (
               <p
                 role="status"
-                className="mt-4 text-lg font-black"
-                style={{
-                  color: currentCorrect ? "var(--mint)" : "var(--coral)",
-                }}
+                className="mt-4 rounded-xl bg-[var(--surface2)] p-3 font-black"
               >
-                {currentCorrect
-                  ? "맞혔어요!"
-                  : `아쉬워요. 정답은 ${current.answers
-                      .map((a) => LABELS[a - 1])
-                      .join(", ")}번이에요.`}
+                <span className="block">{currentCorrect ? "맞혔어요!" : "다른 보기를 골랐어요."}</span>
+                내 답 {LABELS[currentPicked - 1]} · 정답 {current.answers.map(a => LABELS[a - 1]).join("·")}
                 {current.answers.length > 1 &&
-                  " (확정답안에서 복수 정답으로 인정된 문제예요)"}
+                  <span className="block">정답 중 하나만 골라도 맞아요.</span>}
               </p>
             )}
 
@@ -955,7 +954,8 @@ function BreakdownView({
         <div className="mt-2 font-bold"><AnswerText text={breakdown.stemEasy}/></div>
       </details>
 
-      <h3 className="mt-6 font-black">보기 원문 ↔ 쉬운 말</h3>
+      <h3 className="mt-6 font-black">보기마다 뜻과 고르는 이유 확인하기</h3>
+      <ChoiceGuide stem={question.stem}/>
       <ol className="mt-3 grid gap-2.5">
         {breakdown.choices.map((c, i) => {
           const isAnswer = question.answers.includes(i + 1);
@@ -979,14 +979,13 @@ function BreakdownView({
                   </span>
                   {isAnswer ? (
                     <span
-                      className="rounded-full px-2 py-0.5 text-xs font-black text-white"
-                      style={{ background: "var(--mint)" }}
+                      className="rounded-xl bg-[var(--tint)] px-2 py-0.5 text-sm font-black text-[var(--accent)]"
                     >
-                      ✓ 정답
+                      {answerLabel(question.stem)}
                     </span>
                   ) : (
                     <span className="rounded-full bg-[var(--surface2)] px-2 py-0.5 text-xs font-black text-[var(--dim)]">
-                      정답 아님
+                      고르지 않을 보기
                     </span>
                   )}
                 </p>
@@ -1005,17 +1004,15 @@ function BreakdownView({
                 }}
               >
                 <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-black text-[var(--on-accent)]">
-                  쉬운 말
+                  보기의 뜻
                 </span>
                 <AnswerText text={c.easy}/>
                 <div className="mt-2 leading-[1.85]">
                   <span
                     className="mr-1.5 font-black"
-                    style={{
-                      color: isAnswer ? "var(--mint)" : "var(--coral)",
-                    }}
+                    style={{color: "var(--accent)"}}
                   >
-                    {isAnswer ? "왜 정답일까요?" : "왜 정답이 아닐까요?"}
+                    {isAnswer ? "이 보기를 고르는 이유" : "이 보기를 고르지 않는 이유"}
                   </span>
                   <AnswerText text={c.verdict}/>
                 </div>
@@ -1032,28 +1029,17 @@ function BreakdownView({
         }}
       >
         <h3 className="font-black">
-          그래서, 왜 {answerLabels}번이 정답일까요?
+          시험 정답 {answerLabels} · 고른 이유
         </h3>
         <AnswerText text={breakdown.answerWhy}/>
         {question.answers.length > 1 && (
           <p className="mt-2 text-sm font-bold text-[var(--dim)]">
-            여러 보기를 정답으로 인정하는 문제예요.
+            이 중 하나만 골라도 맞아요.
           </p>
         )}
       </div>
 
-      {breakdown.traps.length > 0 && (
-        <>
-          <h3 className="mt-5 font-black text-[var(--coral)]">
-            여기서 헷갈리기 쉬워요
-          </h3>
-          <ul className="mt-1 grid gap-1 leading-relaxed">
-            {breakdown.traps.map((t, i) => (
-              <li key={i}><AnswerText text={t}/></li>
-            ))}
-          </ul>
-        </>
-      )}
+      <TrapNotes items={breakdown.traps}/>
       <h3 className="mt-5 font-black text-[var(--accent)]">외워 둘 핵심</h3>
       <AnswerText text={breakdown.memoryPoint}/>
 

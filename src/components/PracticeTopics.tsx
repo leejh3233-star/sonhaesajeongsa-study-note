@@ -87,14 +87,15 @@ export function PracticeTopics({
               <span aria-hidden className="text-xs text-[var(--dim)]">{open ? "▲" : "▼"}</span>
             </button>
             {open && <div className="px-4 pb-4">
-              <p className="rounded-xl bg-[var(--surface2)] p-3 font-bold">{t.prompt}</p>
+              <p className="rounded-xl bg-[var(--surface2)] p-3"><b className="block">연습 문제</b>{t.prompt}</p>
+              <p className="mt-3"><b>답에 넣을 내용</b><br/>굵은 말을 먼저 떠올리고, 그 뜻을 한 문장씩 써 보세요.</p>
               <ol className="mt-3 list-decimal space-y-3 pl-5 marker:font-black marker:text-[var(--accent)]">
                 {t.points.map(({heading,sentence},index) => (
                   <li key={index}><b className="text-[var(--accent)]">{heading}</b><p>{sentence}</p></li>
                 ))}
               </ol>
               <p className="mt-3 rounded-xl p-3" style={{background:"color-mix(in srgb, var(--amber) 18%, transparent)"}}>
-                <b>{t.trap ? "⚠️ 함정" : "쉽게 생각하기"}</b> · {t.trap || t.hint}
+                {t.trap ? <><b className="block">시험의 함정 · 이렇게 구별해요</b>{t.trap}</> : <><b>쉽게 생각하기</b> · {t.hint}</>}
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-black sm:grid-cols-3">
                 {(["learning","know"] as const).map(s => (

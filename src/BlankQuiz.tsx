@@ -3,6 +3,8 @@ import { api } from "./api";
 import { eligible, TRACK } from "./course";
 import extraFacts from "./extraFacts.json";
 import { MUST_KNOW_ITEMS } from "./MustKnow";
+import { ExamCaution } from "./components/ExamCaution";
+import { plainMeaning } from "./lib/plain";
 import {
   isFiniteNumber,
   isNullableString,
@@ -32,7 +34,6 @@ interface BlankQuestion {
   recordKey: string;
   explainTitle: string;
   explainBody: string;
-  trap?: string;
   source?: string;
 }
 
@@ -62,7 +63,7 @@ const isNullableBlankQuestions = (
     }));
 
 // 숫자·관계 빈칸 — 문장은 필수 암기 항목의 답을 시험지 문장으로 바꾼 것.
-// itemKey로 쉬운 풀이·함정·출처를 그대로 가져온다.
+// 저장한 문항도 현재 카드의 해설과 출처를 보여 준다.
 const baseBlanks: {
   itemKey: string;
   sentence: string;
@@ -226,7 +227,6 @@ function buildQuestions(
           recordKey: b.itemKey,
           explainTitle: item.title,
           explainBody: `${item.answer} — ${item.easy}`,
-          trap: item.trap,
           source: item.source,
         },
       ];
@@ -361,6 +361,10 @@ export function BlankQuiz({
   }
 
   const q = questions[qi] as BlankQuestion;
+  // 저장된 퀴즈의 순서와 선택은 유지한다. 이전 버전의 모호한 해설을 다시 표시하지 않는다.
+  const fact = q.id.startsWith("num-") ? MUST_KNOW_ITEMS.find(f=>f.key===q.recordKey) : undefined;
+  const term = !fact ? terms.find(t=>t.key===q.recordKey) : undefined;
+  const wrongTerm = term && picked!==q.answer ? terms.find(t=>t.term===picked&&t.subject===term.subject) : undefined;
   const answered = picked !== null;
   const wasCorrect = picked === q.answer;
 
@@ -394,11 +398,11 @@ export function BlankQuiz({
         <p className="mt-4 text-xl font-bold leading-loose">
           {q.before}
           <span
-            className="mx-1 inline-block min-w-[5.5rem] rounded-lg px-2 py-0.5 text-center font-black"
+            className="mx-1 inline-block max-w-full min-w-[5.5rem] rounded-lg px-2 py-0.5 text-center font-black [overflow-wrap:anywhere]"
             style={
               answered
                 ? {
-                    background: wasCorrect ? "var(--mint)" : "var(--coral)",
+                    background: "#087957",
                     color: "#fff",
                   }
                 : {
@@ -413,7 +417,7 @@ export function BlankQuiz({
           {q.after}
         </p>
         <p className="mt-2 text-sm font-bold text-[var(--dim)]">
-          괄호 안에 들어갈 말을 골라 보세요.
+          {answered ? "위 문장은 빈칸에 정답을 넣은 모습이에요." : "빈칸에 들어갈 답을 하나 고르세요."}
         </p>
       </div>
 
@@ -422,8 +426,8 @@ export function BlankQuiz({
           const isAnswer = opt === q.answer;
           const isPicked = picked === opt;
           let cls = "bg-[var(--surface)] shadow-sm";
-          if (answered && isAnswer) cls = "bg-[var(--mint)] text-white shadow-sm";
-          else if (answered && isPicked) cls = "bg-[var(--coral)] text-white shadow-sm";
+          if (answered && isAnswer) cls = "answerChip shadow-sm";
+          else if (answered && isPicked) cls = "mistakeChip shadow-sm";
           else if (answered) cls = "bg-[var(--surface)] opacity-50 shadow-sm";
           return (
             <button
@@ -434,8 +438,8 @@ export function BlankQuiz({
               className={`rounded-2xl px-4 py-4 text-center text-lg font-black leading-snug ${cls}`}
             >
               {opt}
-              {answered && isAnswer && " ✓"}
-              {answered && isPicked && !isAnswer && " ✕"}
+              {answered && isAnswer && <span className="block text-sm">{isPicked?"✓ 내가 고른 정답":"✓ 정답"}</span>}
+              {answered && isPicked && !isAnswer && <span className="block text-sm">✕ 내가 고른 오답</span>}
             </button>
           );
         })}
@@ -446,34 +450,23 @@ export function BlankQuiz({
           role="status"
           className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm"
         >
-          <p className="text-lg font-black">
-            {wasCorrect
-              ? "맞혔어요!"
-              : `아쉬워요. 괄호에는 ${q.answer}이(가) 들어가요.`}
-          </p>
-          <p className="mt-2 font-black text-[var(--accent)]">
-            {q.explainTitle}
-          </p>
-          <p className="mt-1 leading-relaxed">{q.explainBody}</p>
-          {q.trap && (
-            <p
-              className="mt-3 rounded-xl px-4 py-3 leading-relaxed"
-              style={{
-                background:
-                  "color-mix(in srgb, var(--coral) 12%, transparent)",
-              }}
-            >
-              <span className="font-black" style={{ color: "var(--coral)" }}>
-                이렇게 바꿔 내요 ·{" "}
-              </span>
-              {q.trap}
-            </p>
-          )}
-          {q.source && (
-            <p className="mt-2 text-sm font-bold text-[var(--dim)]">
-              출처: {q.source}
-            </p>
-          )}
+          <div className="answerReview">
+            {wasCorrect ? <strong>맞혔어요!</strong> :
+              <p className="pickedWrong"><strong>✕ 내가 고른 오답</strong>　{picked}</p>}
+            <p className="correctText"><strong>✓ 빈칸 정답</strong>　{q.answer}</p>
+            {fact ? <>
+              {fact.key==="mk-asset1t"&&<p><strong>왜 1조 원일까요?</strong> 이 문제는 자산이 얼마부터 검증 대상이 되는지 물어요. 1조 원은 10,000억 원이에요. {picked==="1,000억원"?"1,000억 원은 그 10분의 1이에요. ":picked==="5,000억원"?"5,000억 원은 그 절반이에요. ":picked==="5조원"?"5조 원인 회사도 대상이지만, 기준은 그보다 낮아요. ":""}‘이상’이므로 딱 1조 원인 회사도 포함돼요.</p>}
+              <p><strong className="answerLabel">쉽게 말하면</strong>{fact.easy}</p>
+              {fact.key!=="mk-asset1t"&&fact.answer!==q.answer&&<p><strong className="answerLabel">시험에서 쓰는 표현</strong>{fact.answer}</p>}
+              <ExamCaution itemKey={fact.key} answer={q.answer} tip={fact.trap}/>
+            </> : <>
+              {wrongTerm&&<p><strong>내가 고른 말의 뜻</strong>　{wrongTerm.term} · {plainMeaning(wrongTerm)}</p>}
+              <p><strong className="answerLabel">정답의 뜻</strong>{term?plainMeaning(term):q.explainBody}</p>
+              {term?.example&&<p><strong className="answerLabel">예를 들어 볼게요</strong>{term.example}</p>}
+              {term?.memory&&<p><strong className="answerLabel">기억할 점</strong>{term.memory}</p>}
+            </>}
+          </div>
+          {(fact?.source||q.source)&&<p className="mt-2 text-sm text-[var(--dim)]"><strong>출처</strong>　{fact?.source||q.source}</p>}
           <button
             type="button"
             onClick={() => {

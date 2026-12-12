@@ -147,6 +147,8 @@ async function verify(browser,width) {
     assert.match(await panel.innerText(),/정답\s*②/)
     assert.match(await panel.innerText(),/내 답\s*①/)
     assert.match(await panel.innerText(),/자회사란/)
+    assert.match(await panel.innerText(),/고를 답 · 틀린 설명/)
+    assert.match(await panel.innerText(),/틀린 설명을 골라야 맞아요/)
     const initial=panel.locator('.basicLesson')
     assert.match(await initial.innerText(),/151주/)
     assert.equal(await initial.getAttribute('data-kind'),'individual')
@@ -162,6 +164,8 @@ async function verify(browser,width) {
       const panel=await open(1)
       assert.match(await panel.innerText(),new RegExp('정답\\s*'+answer))
       assert(await panel.getByRole('link',{name:'근거 확인 ↗'}).isVisible())
+      assert.match(await panel.innerText(),/고를 답 · 틀린 설명/)
+      if(no===27) assert.match(await panel.innerText(),/‘금융감독원’으로 쓴 게 틀렸어요.*금융위원회에 내요/)
     }
     await click('답안표')
     await p.getByText(/시험 중 답안·해설 확인 4문항/).waitFor()
