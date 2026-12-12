@@ -747,7 +747,7 @@ export function Exam({
               <h3 className="aiTitle">AI 추가 풀이 · 쉬운 말로 분해</h3>
               <p className="aiCaption">
                 {currentPicked === null && !currentBreakdown && "보기를 고르면 기본 해설이 표시돼요. "}
-                AI 풀이는 학습용 참고 자료예요. 새로 생성할 때는 문제와 보기를 선택한 AI에 보내요. API 키가 필요하며 사용료가 발생할 수 있어요.
+                새 풀이 글은 학습 기록과 백업에 남고 계정 연동 시 동기화돼요. 새로 생성할 때는 문제와 보기를 선택한 AI에 보내요. API 키가 필요하며 사용료가 발생할 수 있어요.
               </p>
               <button
                 type="button"

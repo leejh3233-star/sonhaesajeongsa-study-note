@@ -1,18 +1,18 @@
 import {useRef, useState} from 'react'
 import {z} from 'zod'
 import {timeRows} from '../lib/studyTime'
+import {aiHistoryKey,aiHistoryRows,unsafeStudyText as unsafe} from '../lib/aiHistory'
 import {COURSES, tracks, courseName, type Track} from '../course'
 import papers from '../papers.json'
 import firstIndex from '../firstIndex.json'
 import {ALL_TERMS} from '../lib/catalog'
 import {EXAM_QUESTIONS} from '../lib/questions'
 
-// 백업은 과정별 학습 자료로 한정한다. 설정, AI 입력·결과, 화면 상태, 다른 사이트 자료는 읽지 않는다.
+// AI 관련 자료는 저장된 풀이 글에 한정한다. 입력, 원본, 첨삭, 설정은 읽지 않는다.
 const limit=12*1024*1024
 const base=(track:Track)=>'sonhae-study:v2:'+track+':'
 const count=z.number().int().min(0).max(100000000)
 const id=count.min(1)
-const unsafe=/(?:data\s*:[^,]{0,90}(?:image|base64)|[a-z0-9+/]{400,}={0,2}|\bsk-(?:ant-|proj-)?[\w-]{15,}|\bAIza[\w-]{28,}|\u0000|<\s*\/?(?:script|iframe|object|svg|img)\b)/i
 const text=(n:number)=>z.string().max(n).refine(s=>!unsafe.test(s))
 const safeKey=(s:string)=>!/(?:__proto__|prototype|constructor|ai-settings|api[_-]?key|[\u0000-\u001f<>\\])/i.test(s)&&!unsafe.test(s)
 const termIds=new Set(ALL_TERMS.map(t=>t.key))
@@ -54,6 +54,7 @@ function schema(track:Track,key:string):z.ZodType|undefined{
     case 'store:custom-terms':return terms.refine(rows=>rows.every(t=>(COURSES[track] as readonly string[]).includes(t.subject)))
     case 'store:study-days':return days
     case 'store:study-time':return timeRows
+    case aiHistoryKey:return aiHistoryRows
     case 'store:exam-attempts':return track==='공통'?attempts:undefined
     case 'review':return review
     case 'second:draft':return track==='신체'?text(60000):undefined
@@ -156,7 +157,7 @@ function prepare(input:unknown){
         const identity=(row:unknown):string=>{
           if(typeof row==='string')return row
           const item=row as Record<string,string>
-          if(name==='store:study-time')return item.id
+          if(name==='store:study-time'||name===aiHistoryKey)return item.id
           return item.termKey??item.questionId??item.day
         }
         const existing=Array.isArray(prev)?prev:[]
@@ -211,6 +212,7 @@ function commit(edits:Edit[]){
     if(failed)throw Error('rollback')
     throw error
   }
+  if(done.some(edit=>edit.key.endsWith(':'+aiHistoryKey)))window.dispatchEvent(new CustomEvent('study-ai-history'))
 }
 export const backupStore={base,limit,sequence,check,parse,collect,validate,commit}
 const button='min-h-11 rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50'
@@ -259,8 +261,8 @@ export function StudyBackup(){
   return <details className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--text)]">
     <summary className="cursor-pointer text-base font-black">학습 기록 백업 · 복원</summary>
     <div className="mt-3 space-y-3 text-sm leading-relaxed">
-      <p>이 브라우저에 저장한 네 과정의 학습 시간, 진도, 복습일, 내 용어, 기출 응답, 작성한 답안과 따라쓰기, 게임 최고 기록을 JSON 파일로 옮겨요.</p>
-      <p className="text-[var(--dim)]">API 키, 사진, AI 분석·첨삭 내역과 임시 화면은 제외해요. 답안이 담긴 파일은 암호화되지 않으니 공유하지 말고 직접 만든 파일만 여세요.</p>
+      <p>이 브라우저에 저장한 네 과정의 학습 시간, 진도, 복습일, 내 용어, 기출 응답, 작성한 답안과 따라쓰기, AI 풀이 글, 게임 최고 기록을 JSON 파일로 옮겨요.</p>
+      <p className="text-[var(--dim)]">API 키, 사진·PDF 원본과 파일명, AI에 입력한 원문, 첨삭 내역과 임시 화면은 제외해요. 백업 파일은 암호화되지 않으니 공유하지 말고 직접 만든 파일만 여세요.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={action} disabled={busy} onClick={download}>기록 내보내기</button>
         <button type="button" className={action} disabled={busy} onClick={()=>{setPlan(null);setMessage('');input.current?.click()}}>백업 파일 선택</button>

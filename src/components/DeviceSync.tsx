@@ -375,7 +375,7 @@ export function DeviceSync({open,onOpen}:{open:boolean;onOpen:(open:boolean)=>vo
           <p>기기 연동 없이 옮기려면 <b>더보기 → 학습 기록 백업 · 복원</b>에서 내보낸 파일을 다른 기기에서 불러오세요. 빠진 기록만 추가돼요. 파일에는 답안이 있으니 공개하지 마세요.</p>
         </details>
       </>}
-      <small>연결하면 네 과정의 백업 대상 기록을 Supabase에 저장해요. 사진, API 키, AI 첨삭 내용은 보내지 않아요. 연결을 해제해도 이 브라우저에 기록이 남으니 개인 기기에서만 사용하세요.</small>
+      <small>연결하면 네 과정의 학습 기록과 새 AI 풀이 글을 Supabase에 저장해요. 사진·PDF 원본 파일, API 키, 기기 전용 지문 내역과 약술 첨삭은 보내지 않아요. 연결을 해제해도 이 브라우저에 기록이 남으니 개인 기기에서만 사용하세요.</small>
     </dialog>,document.body)}
   </>
 }

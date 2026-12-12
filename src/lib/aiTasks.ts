@@ -1,7 +1,8 @@
 import { courseName, TRACK, eligible, SUBJECTS, type CourseSubject } from "../course";
-import { TERMS } from "./catalog";
+import { materialTerms } from "./studyContext";
 import { EXAM_QUESTIONS, isConceptPractice, isAllAccepted } from "./questions";
-import { callAi, type AiTask } from "./ai";
+import { callAi, type AiTask, getActiveKey, AiKeyMissingError } from "./ai";
+import {checkReading, localHints, materialGuide, rememberReading, rememberBreakdown} from "./aiStudy";
 import {answerStyle, essayRule, ruleFor, ruleInstruction, hasUnsupportedClaim, reviewError} from "./verifiedRules";
 import {
   getCachedBreakdown,
@@ -37,8 +38,7 @@ import {
 
 // 과목을 지정했을 때는 같은 과정의 다른 과목에 등장하는 동음이의어도 제외한다.
 function glossaryFor(text: string, subject: string, limit = 8): string {
-  const terms = TERMS.filter(t => (!subject || t.subject === subject) &&
-    text.includes(t.term.split(" (")[0] || t.term)).slice(0, limit);
+  const terms = materialTerms(text,subject).filter(t => t.subject === subject).slice(0, limit);
   return terms.length
     ? "\n\n[참고 용어]\n" + terms.map(t => `- ${t.term} · ${t.easy}`).join("\n")
     : "";
@@ -118,10 +118,11 @@ export async function decodePassageText(
     "decodeGen",
     `다음은 손해사정사 시험 수험서 또는 기출문제의 지문이에요${subject ? ` (과목: ${subject})` : ""}. 전문 용어가 어려운 수험생을 위해, 책 옆에 필기하듯이 풀어 주세요.\n\n[원문 조각]\n${segments
       .map((s, i) => `${i + 1}. ${s}`)
-      .join("\n")}${choicesText}${glossaryFor(trimmed, subject)}`,
+      .join("\n")}${choicesText}`,
     [
-      courseInstruction(subject),
+      materialGuide(subject, trimmed),
       EASY_STYLE,
+      "annotations에는 핵심 용어의 쉬운 뜻과 이 문제에서의 역할을 담으세요. 단순 설명이면 적용 예를 들고, 문제라면 보기별 note에 판단 이유를 쓰고 answerWhy에 풀이 과정을 번호와 줄바꿈으로 구분하세요. 원문을 그대로 반복하지 마세요.",
       "partEasy에는 원문 조각 번호 순서대로, 각 조각만 쉬운 말로 바꿔 넣으세요. 화면에서 원문 조각 바로 아래에 그 쉬운 말이 나옵니다. 조각에 없는 내용을 섞지 마세요.",
       "조건, 예외(다만 뒤), 부정 표현, 숫자·기간, 주어는 절대 빠뜨리거나 뒤집지 마세요.",
       "원문에 없는 법률 내용을 만들어 단정하지 마세요. 보기의 정답 판단이 확실하지 않으면 note에 책·조문 확인이 필요하다고 적고 answerWhy는 비워 두세요.",
@@ -130,7 +131,9 @@ export async function decodePassageText(
     parseDecodeGen,
     (r) => r.partEasy,
   );
+  checkReading(gen,trimmed,subject);
   const result = assembleDecode(gen, segments, choiceOriginals);
+  rememberReading("text",subject,result,trimmed);
   return savePassage(trimmed, subject, result);
 }
 
@@ -143,17 +146,21 @@ export async function decodePhotoImage(args: {
   if (args.mimeType !== "image/jpeg" && args.mimeType !== "image/png") {
     throw new Error("사진 형식을 읽지 못했어요. 다시 찍어 올려 주세요.");
   }
+  if(!getActiveKey())throw new AiKeyMissingError();
+  const bytes=Uint8Array.from(atob(args.dataBase64),c=>c.charCodeAt(0));
+  const hints=await localHints(new Blob([bytes],{type:args.mimeType}));
   const raw = await callAi({
     task: "photo",
     system: [
-      courseInstruction(args.subject),
+      materialGuide(args.subject,hints),
       EASY_STYLE,
+      "annotations에는 핵심 용어별 쉬운 뜻과 지문 속 역할을 적으세요. 문제라면 보기별 note에 참·거짓과 이유를, answerWhy에 번호별 풀이와 계산 및 결론을 줄바꿈으로 구분하세요. 원문과 해설을 분리하세요.",
       "사진 글자를 읽을 때 숫자·기간·부정 표현을 틀리지 마세요. 흐릿해서 확실하지 않은 부분은 extractedText에 [?]로 표시하세요.",
       "조건, 예외(다만 뒤), 부정 표현, 숫자·기간, 주어는 절대 빠뜨리거나 뒤집지 마세요.",
       "원문에 없는 법률 내용을 만들어 단정하지 마세요. 보기의 정답 판단이 확실하지 않으면 note에 책·조문 확인이 필요하다고 적고 answerWhy는 비워 두세요.",
       "parts는 읽어 낸 원문을 짧은 조각으로 나눠 original에 그대로 옮기고, easy에는 그 조각만 쉬운 말로 바꾸세요. 화면에서 원문 조각 바로 아래에 쉬운 말이 번갈아 나옵니다.",
     ].join("\n"),
-    prompt: `이 사진은 손해사정사 시험 수험서 또는 기출문제 페이지예요${args.subject ? ` (과목: ${args.subject})` : ""}. 먼저 사진 속 글자를 정확히 읽어 extractedText에 옮기고, 전문 용어가 어려운 수험생을 위해 책 옆에 필기하듯이 풀어 주세요. 사진에 여러 문제가 있으면 가장 중심이 되는 한 문제(또는 한 문단)를 골라 풀고, extractedText에는 읽은 전체를 옮기세요.`,
+    prompt: `이 사진은 손해사정사 시험 수험서 또는 기출문제 페이지예요${args.subject ? ` (과목: ${args.subject})` : ""}. 먼저 사진 속 글자를 정확히 읽어 extractedText에 옮기고, 전문 용어가 어려운 수험생을 위해 책 옆에 필기하듯이 풀어 주세요. 사진에 여러 문제가 있으면 answerWhy에 문제 번호를 붙이고 구분해 설명하세요. 문제마다 반복되는 보기 번호를 섞지 말고, 읽지 못하는 부분을 표시하세요. extractedText에는 읽은 글을 옮기세요.`,
     image: { dataBase64: args.dataBase64, mimeType: args.mimeType },
   });
   const gen = photoSchema.safeParse(raw);
@@ -161,6 +168,7 @@ export async function decodePhotoImage(args: {
     throw new Error("사진 풀이 결과를 읽지 못했어요. 다시 찍어 올려 주세요.");
   }
   const { extractedText, ...rest } = gen.data as PhotoGen;
+  checkReading({...rest,parts:rest.parts.map(p=>p.easy)},hints,args.subject);
   const choiceOriginals = parseChoiceOriginals(extractedText);
   const result = {
     oneLine: rest.oneLine,
@@ -181,6 +189,7 @@ export async function decodePhotoImage(args: {
     traps: rest.traps,
     keywords: rest.keywords,
   };
+  rememberReading("photo",args.subject,result,extractedText);
   return savePassage(
     extractedText || "(사진에서 읽은 글)",
     args.subject ? `${args.subject} · 사진` : "사진",
@@ -238,6 +247,7 @@ export async function breakdownQuestionText(
   );
   if(hasUnsupportedClaim(gen))throw Error(reviewError);
   const breakdown = assembleBreakdown(gen, segments, question.choices);
+  rememberBreakdown(question,breakdown);
   saveBreakdown(questionId, breakdown);
   return { breakdown, cached: false };
 }

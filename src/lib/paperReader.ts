@@ -42,7 +42,7 @@ async function readBytes(sha: string, file?: File) {
 
 type Pdf = typeof import("pdfjs-dist");
 let viewer: Promise<Pdf> | undefined;
-function engine() {
+export function engine() {
   if (!viewer) {
     const load = (url:string) => import(/* @vite-ignore */ url) as Promise<Pdf>;
     viewer = load(viewerUrl).then(module=>{

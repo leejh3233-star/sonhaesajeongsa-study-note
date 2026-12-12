@@ -1,4 +1,5 @@
 import {z} from "zod"
+import {rememberAi,solutionBody} from "./aiStudy"
 import {callAi, getActiveKey, AiKeyMissingError} from "./ai"
 import {courseInstruction} from "./aiTasks"
 import {answerStyle,ruleFor,ruleInstruction,checkVisits,visitInstruction,holdReason} from "./verifiedRules"
@@ -82,10 +83,11 @@ export async function explainPaper(q:QuestionRef){
   if(!parsed.success)throw Error("해설 형식을 확인할 수 없어요. 다시 시도해 주세요.")
   const reason=holdReason(q,parsed.data)
   if(reason)throw Error(reason)
-  return parsed.data
+  const historySaved=rememberAi({kind:"exam",subject:q.subject,title:q.year+"년 "+q.stage+"차 "+q.subject+" "+q.number+"번",body:solutionBody(parsed.data)})
+  return {result:parsed.data,historySaved}
 }
 
-// 학습 답안과 별도로 보관하며 동기화·백업 대상에 포함하지 않는다.
+// 원문항 재열기용 캐시는 계속 이 기기에만 둔다. 새 풀이 글만 학습 기록으로 따로 저장한다.
 export function localExplanation(key:string,value?:Solution):Promise<Solution|null>{
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open("sonhae-paper-solutions-v1",1)

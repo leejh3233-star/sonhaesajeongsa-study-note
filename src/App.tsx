@@ -184,6 +184,11 @@ function AppInner() {
   const [resetId,bumpReset]=useState(0)
   const [notice, setNotice] = useState("");
   const [cardLaunch, setCardLaunch] = useState<CardLaunch | null>(null);
+  useEffect(()=>{
+    const warn=()=>setNotice("AI 풀이 글이 학습 기록에 저장되지 않았어요. 파일명이나 민감 정보가 포함됐는지, 저장 공간이 남았는지 확인해 주세요.")
+    window.addEventListener("study-ai-save-failed",warn)
+    return ()=>window.removeEventListener("study-ai-save-failed",warn)
+  },[])
   useEffect(()=>{const warn=()=>setNotice("이 기기에 저장할 공간이 부족해요. 브라우저의 저장 공간을 확인해 주세요.");window.addEventListener("study-storage-full",warn);return()=>window.removeEventListener("study-storage-full",warn)},[])
   const [syncOpen,setSyncOpen]=useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false);

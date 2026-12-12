@@ -1,0 +1,96 @@
+.aiHistory {
+  margin-block: 1rem;
+  padding: clamp(12px, 3vw, 20px);
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.aiHistory .ahRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.aiHistory button {
+  min-height: 44px;
+  color: var(--accent);
+  background: var(--tint);
+  padding: 8px 12px;
+  border-radius: 11px;
+  font-weight: 750;
+}
+.aiHistory button:disabled { opacity: .5 }
+.aiHistory .ahHint, .aiHistory .ahMeta, .aiHistory .ahResults {
+  color: var(--dim);
+  font-size: var(--read-caption, 16px);
+  line-height: 1.65;
+}
+.aiHistory .ahHint { margin-top: 6px }
+.aiHistory .ahFilters {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+.aiHistory label { min-width: 0; font-size: 16px; font-weight: 700 }
+.aiHistory :is(input,select) {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+}
+.aiHistory .ahResults { margin-block: 10px; scroll-margin-top: 10rem }
+.aiHistory .ahItem { border-top: 1px solid var(--border) }
+.aiHistory .ahToggle {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 14px 0;
+  text-align: left;
+  background: transparent;
+}
+.aiHistory .ahMeta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  align-items: center;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.aiHistory .ahMeta b {
+  font-size: 14px;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+.aiHistory .ahToggle strong {
+  color: var(--text);
+  font-size: var(--read-body, 18px);
+  line-height: 1.55;
+}
+.aiHistory .ahToggle[aria-expanded=true] strong { color: var(--accent) }
+.aiHistory .ahActions { margin-block: 14px; text-align: end }
+.aiHistory .ahActions:has(strong) {
+  padding: 12px;
+  background: var(--surface2);
+  border-radius: 12px;
+  text-align: start;
+}
+.aiHistory .ahActions p { margin-block: 8px }
+.aiHistory .ahConfirm { background: #a12536; color: white }
+.aiHistory nav { padding-top: 14px; border-top: 1px solid var(--border) }

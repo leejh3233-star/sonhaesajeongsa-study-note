@@ -6,7 +6,7 @@ import {AnswerText} from "./AnswerText"
 import {RuleNote} from "./RuleNote"
 import {ruleFor,reviewDate,holdReason,checkVisits,visitAnswer} from "../lib/verifiedRules"
 
-type Saved={result:Solution;temporary?:boolean}
+type Saved={result:Solution;temporary?:boolean;historySaved?:boolean}
 export function PaperExplanation(props:QuestionRef){
   const base=[props.stage,props.year,props.subject,props.number,sheetFor(props)?.sha].join("-")
   // 제37~45회에서 정답 대조 전 만들어 둔 추정 풀이를 새 정답표와 함께 보여 주지 않는다.
@@ -39,9 +39,9 @@ function Explanation({id,q}:{id:string;q:QuestionRef}){
   const generate=useMutation({
     mutationKey:queryKey,retry:false,
     mutationFn:async()=>{
-      const result=await explainPaper(q)
+      const {result,historySaved}=await explainPaper(q)
       const temporary=!await localExplanation(id,result).catch(()=>null)
-      return {result,temporary}
+      return {result,temporary,historySaved}
     },
     onSuccess:data=>client.setQueryData(queryKey,data)
   })
@@ -61,11 +61,12 @@ function Explanation({id,q}:{id:string;q:QuestionRef}){
         <AnswerText text={solution.explanation}/></div>
       <div className="solutionSection"><h4>다시 확인할 점</h4>
         <AnswerText text={solution.check}/></div>
-      <p className="text-sm text-[var(--dim)]">{saved.data?.temporary?"저장 공간이 부족해 이 화면에서만 볼 수 있어요.":"이 브라우저에 저장한 풀이예요."}</p>
+      <p className="text-sm text-[var(--dim)]">{saved.data?.temporary?"이 문항의 기기용 사본을 저장하지 못했어요.":"이 브라우저에 저장한 풀이예요."}</p>
+      {saved.data?.historySaved===false&&<p role="alert">AI 풀이 학습 기록에 저장하지 못했어요. 이 풀이는 동기화되지 않아요.</p>}
     </div>}
     <div className="text-sm leading-relaxed text-[var(--dim)]">
       {solution?"AI 풀이 자체는 검증되지 않았어요.":"기본 해설은 키 없이 읽을 수 있어요. AI로 추가 풀이를 요청할 수 있어요."}
-      {" "}생성을 누를 때만 선택한 AI에 문제 이미지와 문항 정보, 해당하는 참고 기준을 보내요. 내 답안은 보내지 않아요. API 키가 필요하며 사용료가 발생할 수 있어요.
+      {" "}새 풀이 글은 학습 기록과 백업에 남고 계정 연동 시 동기화돼요. 생성을 누를 때만 선택한 AI에 문제 이미지와 문항 정보, 해당하는 참고 기준을 보내요. 내 답안은 보내지 않아요. API 키가 필요하며 사용료가 발생할 수 있어요.
     </div>
     <button type="button" disabled={busy||saved.isPending} onClick={()=>generate.mutate()}
       className="min-h-11 w-full rounded-xl bg-[var(--tint)] px-3 py-3 font-bold text-[var(--accent)] disabled:opacity-60">

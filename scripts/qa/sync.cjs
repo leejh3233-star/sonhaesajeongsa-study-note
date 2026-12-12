@@ -14,6 +14,11 @@ const events=[],failures=[]
 const apiCanary='local-only-ai-key-'+randomUUID(),photoCanary='local-only-photo-'+randomUUID()
 const key='sonhae-study:v2:공통:store:study-time'
 const progress='sonhae-study:v2:공통:store:progress', draft='sonhae-study:v2:신체:second:draft'
+const historyName='store:ai-history',historyKey='sonhae-study:v2:공통:'+historyName
+const pcNote={id:randomUUID(),createdAt:'2025-03-21T01:00:00.000Z',kind:'pdf',
+  subject:'보험계약법',title:'고지의무 복습',body:'계약을 맺을 때 알린 중요한 사실을 확인합니다.'}
+const phoneNote={id:randomUUID(),createdAt:'2025-03-21T02:00:00.000Z',kind:'photo',
+  subject:'손해사정이론',title:'자기부담금 복습',body:'정액공제 후에는 남은 손해액과 한도를 비교합니다.'}
 const progressRows=[{termKey:'cheongyak',status:'know',correct:1,wrong:0}]
 const draftText='휴대폰에서 기록한 연습용 약술 답안'
 const day='2025-03-21'
@@ -97,7 +102,7 @@ async function device(browser,name,width){
   // 어떤 분기에서도 route.continue()를 호출하지 않는다.
   await ctx.route('**/*',mockRequests(name))
   await ctx.routeWebSocket('**/*',ws=>{failures.push('unexpected websocket');return ws.close()})
-  await ctx.addInitScript(({apiCanary,photoCanary,mobile,progress,draft,progressRows,draftText})=>{
+  await ctx.addInitScript(({apiCanary,photoCanary,mobile,progress,draft,progressRows,draftText,historyKey,note})=>{
     if(localStorage.getItem('qa-initialized'))return
     localStorage.setItem('qa-initialized','1')
     localStorage.setItem('sonhae:note-linked','obsolete')
@@ -107,9 +112,10 @@ async function device(browser,name,width){
     localStorage.setItem('sonhae:clock-paused','1')
     localStorage.setItem('sonhae-study:v1:ai-settings',JSON.stringify({provider:'gemini',keys:{gemini:apiCanary}}))
     localStorage.setItem('sonhae-study:v2:공통:store:passages',JSON.stringify([{text:photoCanary}]))
+    localStorage.setItem(historyKey,JSON.stringify([note]))
     localStorage.setItem(mobile?draft:progress,JSON.stringify(mobile?draftText:progressRows))
     if(mobile)localStorage.setItem('sonhae-study:reading:v1',JSON.stringify({size:2,gap:2}))
-  },{apiCanary:apiCanary+name,photoCanary,mobile,progress,draft,progressRows,draftText})
+  },{apiCanary:apiCanary+name,photoCanary,mobile,progress,draft,progressRows,draftText,historyKey,note:mobile?phoneNote:pcNote})
   const p=await ctx.newPage()
   p.setDefaultTimeout(7000)
   p.on('pageerror',e=>failures.push(name+' '+e.message))
@@ -215,17 +221,53 @@ async function records(p,minutes){
   assert(data.every(r=>r.day===day&&r.manual))
   assert.equal(new Set(data.map(r=>r.id)).size,data.length)
 }
+async function checkNotes(p,expected){
+  const notes=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),historyKey)
+  const byId=(a,b)=>a.id.localeCompare(b.id)
+  assert.deepEqual(notes.sort(byId),[...expected].sort(byId))
+  if(row){
+    const records=JSON.parse(row.body).records.filter(([,name])=>name===historyName)
+    assert.equal(records.length,1)
+    assert.equal(records[0][0],'공통')
+    assert.deepEqual(records[0][2].sort(byId),[...expected].sort(byId))
+  }
+}
+async function removeSyncedNote(pc,phone){
+  // PC에서 모바일이 만든 풀이만 삭제한다. UUID가 다른 PC 풀이와 양쪽의 시간 기록은 남아야 한다.
+  await button(pc,'기기 연동 닫기').click()
+  await button(pc,'더보기').click()
+  const history=pc.getByRole('region',{name:'AI 풀이 학습 기록'})
+  await history.getByRole('button',{name:new RegExp(phoneNote.title)}).click()
+  await history.getByText(phoneNote.body,{exact:true}).waitFor()
+  await button(history,'이 기록 삭제').click()
+  const revision=row.revision
+  await button(history,'삭제 확인').click()
+  await history.getByText(phoneNote.title,{exact:true}).waitFor({state:'detached'})
+  await history.getByText(pcNote.title,{exact:true}).waitFor()
+  await sync(pc)
+  await waitForRevision(revision+1)
+  await ready(pc)
+  await sync(phone)
+  await ready(phone)
+  for(const p of [pc,phone]){
+    await checkNotes(p,[pcNote])
+    await records(p,[7,11])
+  }
+}
 async function refuseDamagedRecord(p){
   const current=row
-  const before=()=>p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[draft,key,progress,'sonhae:study221-synced'])
+  const before=()=>p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[draft,key,progress,historyKey,'sonhae:study221-synced'])
   const snapshot=await before()
   const updates=()=>events.filter(([,path])=>/^(PATCH|POST) \/rest\//.test(path)).length
   const count=updates()
   const wrong=JSON.parse(current.body)
+  const unsafeNote=JSON.parse(current.body)
+  unsafeNote.records.find(([,name])=>name===historyName)[2][0].original='허용하지 않는 입력 원문'
   // 유효한 약술 변경분 뒤에 허용하지 않은 키가 있어도 전체를 적용하지 않는다.
   wrong.records.find(([track,name])=>track==='신체'&&name==='second:draft')[2]='적용되면 안 되는 답안'
   wrong.records.push(['공통','ai-settings','허용 목록 밖의 값'])
   for(const fake of [{...current,revision:current.revision+1,body:JSON.stringify(wrong)},
+    {...current,revision:current.revision+1,body:JSON.stringify(unsafeNote)},
     {...current,revision:current.revision-1}]){
     row=fake
     await sync(p)
@@ -256,11 +298,14 @@ async function run(){
     await addMinutes(phone,7)
     await records(pc,[11])
     await records(phone,[7])
+    await checkNotes(pc,[pcNote])
+    await checkNotes(phone,[phoneNote])
     await login(pc)
     await ready(pc)
     assert.match(await pc.locator('dialog[open] .link-result').innerText(),/서버에 저장/)
     await sync(pc)
     await waitForRevision(1)
+    await checkNotes(pc,[pcNote])
     await login(phone)
     await ready(phone)
     assert.match(await phone.locator('dialog[open] .link-result').innerText(),/합쳐 저장/)
@@ -280,6 +325,9 @@ async function run(){
     }
     await checkReload(pc)
     await checkReload(phone)
+    await checkNotes(pc,[pcNote,phoneNote])
+    await checkNotes(phone,[pcNote,phoneNote])
+    await removeSyncedNote(pc,phone)
     await pc.context().setOffline(true)
     await pc.waitForFunction(()=>!navigator.onLine)
     const last=await pc.evaluate(()=>localStorage.getItem('sonhae:study221-synced'))
@@ -292,6 +340,8 @@ async function run(){
     await ready(pc)
     await conflict(phone,pc,false)
     await conflict(pc,phone,true)
+    await checkNotes(pc,[pcNote])
+    await checkNotes(phone,[pcNote])
     await button(pc,'연결 해제').click()
     await pc.locator('#sync-email').waitFor()
     await records(pc,[7,11])
@@ -304,7 +354,7 @@ async function run(){
     assert(events.some(([,path])=>path==='PATCH /rest/v1/note_sync_v1'))
     assert(events.some(([,path])=>path==='POST /auth/v1/logout'))
     assert.deepEqual(failures,[])
-    console.log('PASS 모의 이메일 인증, PC ↔ 모바일, 시간 7분 + 11분, 오프라인·재접속·연결 해제, 변경 재비교와 충돌 양방향 선택, 기기 전용 데이터 제외, 손상·구버전 기록 거부')
+    console.log('PASS 모의 이메일 인증, PC ↔ 모바일, 시간 7분 + 11분, AI 풀이 UUID 병합·선택 삭제 전달, 오프라인·재접속·연결 해제, 변경 재비교와 충돌 양방향 선택, 기기 전용 데이터 제외, 손상·구버전 기록 거부')
   }catch(e){console.error(failures,events);throw e}
   finally{await browser.close()}
 }

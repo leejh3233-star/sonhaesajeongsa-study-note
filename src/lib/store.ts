@@ -1,4 +1,5 @@
-import {eligible,SUBJECTS} from "../course"
+import {eligible,prefix,SUBJECTS} from "../course"
+import {unsafeReading} from "./aiHistory"
 import {schedule,resetBook} from "./review"
 // 공부 기록 저장소 — 원본은 서버 SQLite(app.db)에 있던 것을 브라우저
 // localStorage로 옮겼다. Vercel에서는 서버 파일이 유지되지 않기 때문이다.
@@ -45,7 +46,7 @@ interface StudyDayRow {
 }
 interface PassageRow {
   id: number;
-  original: string;
+  original?: string; // 이전 버전에서 저장한 행에만 있다.
   subject: string;
   resultJson: string;
   createdAt: string;
@@ -94,9 +95,9 @@ function save(key: string, value: unknown): void {
   writeStored(key, value);
 }
 
-function nextId(kind: "passage" | "customTerm" | "secondAttempt"): number {
+function nextId(kind: "passage" | "customTerm" | "secondAttempt", floor = 0): number {
   const seq = load<Record<string, number>>(K.seq, {});
-  const next = (seq[kind] ?? 0) + 1;
+  const next = Math.max(seq[kind] ?? 0, floor) + 1;
   save(K.seq, { ...seq, [kind]: next });
   return next;
 }
@@ -292,38 +293,80 @@ export function deleteCustomTerm(id: number): void {
 }
 
 // ── 문장·사진 풀이 기록 ───────────────────────────────────────────
+// 현재 창의 원문 대조와 완료 알림에만 쓴다. 새로고침하면 요약본만 남는다.
+const livePassages = new Map<number, Passage>();
+let temporaryId = 0;
+
+function readPassages(): PassageRow[] {
+  const rows = JSON.parse(localStorage.getItem(prefix + K.passages) ?? "[]");
+  if (!Array.isArray(rows)) {
+    throw Error("기기의 이전 지문 기록을 읽지 못했어요.");
+  }
+  return rows;
+}
+
+function writePassages(rows: PassageRow[]) {
+  const key = prefix + K.passages;
+  const raw = JSON.stringify(rows);
+  localStorage.setItem(key, raw);
+  if (localStorage.getItem(key) !== raw) throw Error("기기의 지문 기록이 변경됐어요.");
+}
+
 export function savePassage(
   original: string,
   subject: string,
   result: DecodeResult,
 ): Passage {
-  const rows = load<PassageRow[]>(K.passages, []);
-  const id = nextId("passage");
   const createdAt = new Date().toISOString();
-  rows.push({
-    id,
-    original,
-    subject,
-    resultJson: JSON.stringify(result),
-    createdAt,
+  // 원문 조각·보기 원문·지문 속 인용은 제외한다. 단어 복습과 풀이에 필요한 항목만 고른다.
+  const resultJson = JSON.stringify({
+    oneLine: result.oneLine, easyRewrite: result.easyRewrite, parts: [],
+    annotations: result.annotations.map(({word, easy, category}) => ({word, easy, category, here:""})),
+    questionAsk: result.questionAsk,
+    choices: result.choices.map(({label, easy, note}, i) => ({
+      label: /^[①-⑳⑴-⒇ㄱ-ㅎA-Za-z]$|^\(?\d{1,2}[.)]?$/.test(label.trim()) ? label.trim() : String(i+1),
+      easy, note,
+    })),
+    answerWhy: result.answerWhy, traps: result.traps, keywords: result.keywords,
   });
-  save(K.passages, rows);
+  let id: number;
+  try {
+    const rows = readPassages();
+    if (unsafeReading(subject + "\n" + resultJson, original)) {
+      id = --temporaryId;
+    } else {
+      id = nextId("passage", rows.reduce((max, row) => Number.isSafeInteger(row?.id) ? Math.max(max, row.id) : max, 0));
+      writePassages([...rows, {id, subject, resultJson, createdAt}]);
+    }
+  } catch {
+    // 저장 실패가 이미 받은 AI 결과와 이전 지문을 없애지 않게 한다.
+    id = --temporaryId;
+    window.dispatchEvent(new Event("study-storage-full"));
+  }
+  const passage = {id, original, subject, createdAt, result};
+  livePassages.set(id, passage);
   bumpStudyDay();
-  return { id, original, subject, createdAt, result };
+  return passage;
 }
 
 export function listPassages(): Passage[] {
-  const rows = load<PassageRow[]>(K.passages, [])
-    .sort((a, b) => b.id - a.id)
-    .slice(0, 50);
-  const out: Passage[] = [];
+  let rows: PassageRow[];
+  try { rows = readPassages(); }
+  catch { return [...livePassages.values()].reverse(); }
+  const out = [...livePassages.values()].filter(p => p.id < 0);
   for (const row of rows) {
+    if (!Number.isSafeInteger(row?.id) || typeof row.createdAt !== "string") continue;
+    const current = livePassages.get(row.id);
+    if (current && current.createdAt === row.createdAt) {
+      out.push(current);
+      continue;
+    }
     try {
       const result = decodeResultSchema.safeParse(JSON.parse(row.resultJson));
       if (result.success) {
         out.push({
           id: row.id,
-          original: row.original,
+          original: row.original ?? "",
           subject: row.subject,
           createdAt: row.createdAt,
           result: result.data,
@@ -333,14 +376,12 @@ export function listPassages(): Passage[] {
       // 깨진 기록은 건너뛴다
     }
   }
-  return out;
+  return out.sort((a,b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
 }
 
 export function deletePassage(id: number): void {
-  save(
-    K.passages,
-    load<PassageRow[]>(K.passages, []).filter((r) => r.id !== id),
-  );
+  if (id >= 0) writePassages(readPassages().filter(r => r?.id !== id));
+  livePassages.delete(id);
 }
 
 // ── 기출문제 ──────────────────────────────────────────────────────

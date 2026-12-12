@@ -1,3 +1,4 @@
+import {AiStudyHistory} from "./components/AiStudyHistory"
 import {ReviewSummary} from "./components/ReviewSummary"
 import {StudyBackup} from "./components/StudyBackup"
 import {TRACK, choices} from "./course"
@@ -38,7 +39,7 @@ const options:Tile[]=[
  ["must","필수 암기","숫자와 조건 구별"],
  ["list","용어 찾기","쉬운 뜻과 생활 예시"],
  ["add","내 용어 추가","나만의 암기장"],
- ["decode","문장 · 사진 풀기","어려운 지문 풀어 읽기"],
+ ["decode","문장 · 사진 풀기","카메라 · 사진첩 · PDF 풀이"],
  ["exam","기출 연습",TRACK==="공통"?"회차별 문제와 풀이":"주제와 배점별 연습"],
  ["second","실전 연습","목차 · 계산 · 약술"]
 ]
@@ -65,7 +66,7 @@ function Guide(){
  <a href="https://certi.kidi.or.kr/" target="_blank" rel="noopener noreferrer">보험개발원 시험 공고 ↗</a></details>
 }
 export function More({onGo}:Tabs){
- return <><h2 className="sectionTitle">학습 도구</h2>{TRACK!=="공통"&&<button type="button" className="quickDuel" onClick={()=>onGo("outline")}><b>목차 게임</b>주제와 먼 항목 찾기 ›</button>}<Grid onGo={onGo} all/><Guide/><StudyBackup/><Reference/><details className="outlineGuide"><summary>자료 검토 범위 · 2.4.0</summary><p>2026. 12. 12. 자료 대조</p><p>1차 제37~49회 확정답안 1,560개를 대조했습니다. 복수 정답 7개를 포함한 1,552문항을 채점해요. 전항 인정 7문항과 확률 합에 문제가 있는 1문항은 점수에서 제외해요.</p><p>2차 954문항에 해설을 연결했어요. 공개 기출 압축파일에서 별도 공식 답안은 확인되지 않았어요. 학습용 예시와 외부 해설, AI 풀이는 채점 기준으로 쓰지 않아요.</p><p>개정 자료는 해당 문항에 확인일과 근거를 표시해요. 실시간으로 갱신되지 않아요. 계약일과 사고일, 해당 약관을 함께 확인하세요.</p><a href="https://certi.kidi.or.kr:10443/" target="_blank" rel="noopener noreferrer">시험 공고와 확정답안 확인 ↗</a></details></>
+ return <><h2 className="sectionTitle">학습 도구</h2>{TRACK!=="공통"&&<button type="button" className="quickDuel" onClick={()=>onGo("outline")}><b>목차 게임</b>주제와 먼 항목 찾기 ›</button>}<Grid onGo={onGo} all/><Guide/><AiStudyHistory/><StudyBackup/><Reference/><details className="outlineGuide"><summary>자료 검토 범위 · 2.5.0</summary><p>2026. 12. 12. 자료 대조</p><p>1차 제37~49회 확정답안 1,560개를 대조했습니다. 복수 정답 7개를 포함한 1,552문항을 채점해요. 전항 인정 7문항과 확률 합에 문제가 있는 1문항은 점수에서 제외해요.</p><p>2차 954문항에 해설을 연결했어요. 공개 기출 압축파일에서 별도 공식 답안은 확인되지 않았어요. 학습용 예시와 외부 해설, AI 풀이는 채점 기준으로 쓰지 않아요.</p><p>개정 자료는 해당 문항에 확인일과 근거를 표시해요. 실시간으로 갱신되지 않아요. 계약일과 사고일, 해당 약관을 함께 확인하세요.</p><a href="https://certi.kidi.or.kr:10443/" target="_blank" rel="noopener noreferrer">시험 공고와 확정답안 확인 ↗</a></details></>
 }
 function atTop(){document.querySelector("[data-generated-space-root]")?.scrollTo(0,0)}
 function say(term:Term,reverse:boolean){

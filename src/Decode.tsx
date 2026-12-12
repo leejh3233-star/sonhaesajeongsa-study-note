@@ -1,3 +1,6 @@
+import {AiStudyHistory} from "./components/AiStudyHistory"
+import {PdfStudy} from "./components/PdfStudy"
+import {AnswerText} from "./components/AnswerText"
 import {LocalPhoto} from "./components/LocalPhoto"
 import {readPassage as lookup} from "./lib/plain"
 import {PlainMeaning} from "./components/PlainMeaning"
@@ -29,6 +32,7 @@ import {
 
 type Passage = ApiResponse<typeof api, "listPassages">["passages"][number];
 type Annotation = Passage["result"]["annotations"][number];
+const passagePageSize = 8;
 
 
 
@@ -111,6 +115,8 @@ export function Decode({
   );
   const [error, setError] = useState("");
   const [selected, setSelectedState] = useState<Passage | null>(null);
+  const [passagePage, setPassagePage] = useState(1);
+  const passageList = useRef<HTMLElement>(null);
   // 보던 풀이 기록의 번호만 남겨 두고, 새로고침 뒤 기록 목록에서 다시 찾는다.
   const [selectedId, setSelectedId] = usePersistentState<number | null>(
     "decode:selected",
@@ -120,7 +126,7 @@ export function Decode({
   const setSelected = useCallback(
     (passage: Passage | null) => {
       setSelectedState(passage);
-      setSelectedId(passage?.id ?? null);
+      setSelectedId(passage && passage.id >= 0 ? passage.id : null);
     },
     [setSelectedId],
   );
@@ -130,6 +136,8 @@ export function Decode({
     isStringArray,
   );
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const materialsRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
 
@@ -164,6 +172,7 @@ export function Decode({
       )
       .then((passage) => {
         setSelected(passage);
+        setPassagePage(1);
         setError("");
         queryClient.invalidateQueries({ queryKey: ["passages"] });
         queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -195,6 +204,7 @@ export function Decode({
       )
       .then((passage) => {
         setSelected(passage);
+        setPassagePage(1);
         setError("");
         queryClient.invalidateQueries({ queryKey: ["passages"] });
         queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -216,22 +226,25 @@ export function Decode({
     const focus = jobs.focus;
     if (!focus || focus.tab !== "decode" || !focus.passageId) return;
     if (focusHandledRef.current === focus.nonce) return;
-    const passage = passagesForFocus?.find((p) => p.id === focus.passageId);
-    if (!passage) {
+    const index = passagesForFocus?.findIndex((p) => p.id === focus.passageId) ?? -1;
+    if (!passagesForFocus || index < 0) {
       queryClient.invalidateQueries({ queryKey: ["passages"] });
       return;
     }
     focusHandledRef.current = focus.nonce;
-    setSelected(passage);
+    setSelected(passagesForFocus[index]);
+    setPassagePage(Math.floor(index / passagePageSize) + 1);
   }, [jobs.focus, passagesForFocus, queryClient, setSelected]);
 
   // 새로고침 전에 보던 풀이를 기록 목록이 도착하면 다시 열어 준다.
   useEffect(() => {
     if (selectedId === null || selected?.id === selectedId) return;
     if (!passagesForFocus) return;
-    const passage = passagesForFocus.find((p) => p.id === selectedId);
-    if (passage) setSelectedState(passage);
-    else setSelectedId(null);
+    const index = passagesForFocus.findIndex((p) => p.id === selectedId);
+    if (index >= 0) {
+      setSelectedState(passagesForFocus[index]);
+      setPassagePage(Math.floor(index / passagePageSize) + 1);
+    } else setSelectedId(null);
   }, [passagesForFocus, selected, selectedId, setSelectedId]);
 
   // 사진을 읽을 수 있는 크기(JPEG)로 줄여서 보낸다
@@ -266,7 +279,7 @@ export function Decode({
     mutationFn: (id: number) => api.deletePassage({ id }),
     onSuccess: (_data, id) => {
       if (selected?.id === id) setSelected(null);
-      onNotice("풀어 본 기록을 삭제했어요.");
+      onNotice("이 기기의 지문 기록 한 건을 삭제했어요. AI 풀이 학습 기록은 그대로예요.");
       queryClient.invalidateQueries({ queryKey: ["passages"] });
     },
     onError: () => onNotice("삭제하지 못했어요."),
@@ -302,13 +315,26 @@ export function Decode({
   };
 
   const passages = history.data?.passages ?? [];
+  const pages = Math.ceil(passages.length / passagePageSize);
+  const page = Math.min(passagePage, Math.max(1, pages));
+  const turnPage = (next: number) => {
+    setPassagePage(next);
+    passageList.current?.scrollIntoView({block:"start"});
+  };
   const wordsInText=[...lookup(text.slice(0,30000)).keys()]
 
   return (
     <section aria-label="문장 풀기" className="mt-6">
-      <h2 className="text-xl font-black">지문 속 용어 찾기</h2>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">문장을 붙여 넣으면 전 과정의 용어를 찾아 쉬운 말과 시험 표현을 함께 보여 줘요. 이 검색은 인터넷 없이도 돼요.</p>
-
+      <h2 className="text-xl font-black">문장 · 사진 · PDF 풀기</h2>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" className="rounded-xl bg-[var(--accent)] p-3 font-black text-[var(--on-accent)]"
+          onClick={()=>materialsRef.current?.scrollIntoView({block:"start"})}>사진 · PDF 열기</button>
+        <button type="button" className="rounded-xl bg-[var(--surface)] p-3 font-black text-[var(--accent)]"
+          onClick={()=>historyRef.current?.scrollIntoView({block:"start"})}>풀이 기록 보기</button>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">사진과 PDF 원본은 보관하지 않아요. 새 AI 풀이 글은 기기와 백업에 남고 이메일 연동 시 동기화돼요.</p>
+      <h3 className="mt-5 font-black">지문 속 용어 찾기</h3>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">문장을 붙여 넣으면 인터넷 없이 쉬운 뜻과 시험 표현을 볼 수 있어요.</p>
       <LocalPhoto onText={s=>{setText(s);setError("")}}/>
       <form
         onSubmit={submit}
@@ -397,13 +423,12 @@ export function Decode({
         연습 문장은 실제 기출이 아니라, 풀기 기능을 써 보려고 만든 문장이에요.
       </p>
 
-      {isFileMode()?<p className="mt-3 text-sm text-[var(--dim)]">사진 풀기와 지문 전체 분석은 온라인 앱에서 이용할 수 있어요.</p>:<>
+      <div ref={materialsRef} className="scroll-mt-4">
+      {isFileMode()?<><p className="mt-3 text-sm text-[var(--dim)]">PDF 미리보기와 용어 찾기는 이 기기에서 할 수 있어요. AI 풀이는 온라인 앱에서 이용하세요.</p><PdfStudy subject={subject}/></>:<>
       <div className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm">
-        <p className="font-black">책 페이지, 사진 찍어서 풀기</p>
+        <h3 className="font-black">사진 · PDF로 용어와 문제 풀기</h3>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          공부하다 막히는 부분이 있으면 그 페이지를 찍어 올려 주세요. 사진 속
-          글자를 읽어서 문제와 보기를 쉬운 말로 풀어 드려요. 한 문제나 한
-          문단이 잘 보이게, 밝은 곳에서 찍으면 더 정확해요.
+          개인정보는 미리 가려 주세요. 사진은 선택 즉시, PDF는 요청한 쪽만 AI에 보내요. API 키가 필요하며 사용료가 발생할 수 있어요.
         </p>
         <input
           ref={cameraRef}
@@ -440,6 +465,8 @@ export function Decode({
             사진첩에서 고르기
           </button>
         </div>
+        <p className="mt-2 text-sm text-[var(--dim)]">1차와 2차의 관련 자료를 찾아 함께 보내요. 법령·약관은 실시간으로 확인하지 않아요.</p>
+        <PdfStudy subject={subject}/>
         {photoPreview && (
           <img
             src={photoPreview}
@@ -456,6 +483,7 @@ export function Decode({
       </div>
 
       </>}
+      </div>
       {selected && (
         <PassageResult
           passage={selected}
@@ -465,6 +493,7 @@ export function Decode({
         />
       )}
 
+      <div ref={historyRef} className="scroll-mt-4"><AiStudyHistory/></div>
       <section aria-label="법률 말투 번역표" className="mt-8">
         <h3 className="text-lg font-black">법률 말투 번역표</h3>
         <p className="mt-1 text-sm text-[var(--dim)]">
@@ -496,10 +525,11 @@ export function Decode({
       </section>
 
       {passages.length > 0 && (
-        <section aria-label="풀어 본 기록" className="mt-8">
-          <h3 className="text-lg font-black">풀어 본 기록 {passages.length}개</h3>
+        <section ref={passageList} aria-label="풀어 본 기록" className="mt-8 scroll-mt-40">
+          <h3 className="text-lg font-black">이 기기에서 풀어 본 지문 {passages.length}개</h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">새 지문은 해설과 용어만 보관해요. 원문 대조는 새로고침 전까지만 가능해요. 이전 버전에 저장한 원문과 입력칸의 임시 글은 그대로 남아요. 이 목록은 AI 풀이 학습 기록과 별개이며 백업과 동기화에서 제외돼요.</p>
           <div className="mt-3 grid gap-2">
-            {passages.map((p) => (
+            {passages.slice((page-1)*passagePageSize, page*passagePageSize).map((p) => (
               <div
                 key={p.id}
                 className={`min-w-0 overflow-hidden rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm ${
@@ -525,13 +555,16 @@ export function Decode({
                     {p.result.oneLine}
                   </span>
                   <span className="mt-1 block max-w-full truncate text-sm text-[var(--dim)]">
-                    {p.original}
+                    {p.id < 0 ? "이 창에서만 보기 · 미저장" : p.original || p.result.annotations.map(a => a.word).join(" · ")}
                   </span>
                 </button>
                 <button
                   type="button"
                   aria-label="이 기록 삭제하기"
-                  onClick={() => remove.mutate(p.id)}
+                  disabled={remove.isPending}
+                  onClick={() => {
+                    if (window.confirm("이 기기의 지문 기록 한 건을 삭제할까요? 포함된 원문도 함께 삭제돼요. AI 풀이 학습 기록과 입력칸의 글은 그대로 남아요.")) remove.mutate(p.id);
+                  }}
                   className="mt-2 text-sm font-bold text-[var(--coral)]"
                 >
                   삭제하기
@@ -539,6 +572,13 @@ export function Decode({
               </div>
             ))}
           </div>
+          {pages > 1 && <nav aria-label="지문 기록 페이지" className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" className="min-h-11 rounded-xl bg-[var(--surface)] px-3 font-bold disabled:opacity-50"
+              disabled={page === 1} onClick={() => turnPage(page-1)}>이전</button>
+            <span role="status">{page} / {pages}</span>
+            <button type="button" className="min-h-11 rounded-xl bg-[var(--surface)] px-3 font-bold disabled:opacity-50"
+              disabled={page === pages} onClick={() => turnPage(page+1)}>다음</button>
+          </nav>}
         </section>
       )}
     </section>
@@ -563,6 +603,8 @@ function PassageResult({
       aria-label="풀이 결과"
       className="mt-6 rounded-[20px] bg-[var(--surface)] p-5 shadow-md"
     >
+      {passage.id < 0 && <p role="alert" className="mb-3 font-bold">이 기기의 지문 목록에 저장하지 못했어요. 필요한 내용은 새로고침 전에 복사해 주세요.</p>}
+      {!passage.original && <p className="mb-3 text-sm text-[var(--dim)]">기기에 보관한 해설과 용어예요. 이 기록에는 지문과 보기 원문이 없어요.</p>}
       <p className="text-sm font-black text-[var(--accent)]">한 문장으로 말하면</p>
       <p className="mt-1 text-xl font-black leading-relaxed">{r.oneLine}</p>
 
@@ -616,14 +658,14 @@ function PassageResult({
         </p>
       </details>
 
-      <details className="mt-2 rounded-2xl bg-[var(--surface2)] px-4 py-3">
+      {passage.original && <details className="mt-2 rounded-2xl bg-[var(--surface2)] px-4 py-3">
         <summary className="cursor-pointer font-black text-[var(--accent)]">
           원문 전체 보기 (어려운 단어에 형광펜)
         </summary>
         <p className="mt-2 whitespace-pre-wrap leading-[1.9] text-[var(--dim)]">
           {highlight(passage.original, words)}
         </p>
-      </details>
+      </details>}
 
       {r.annotations.length > 0 && (
         <>
@@ -682,7 +724,7 @@ function PassageResult({
 
       {r.choices.length > 0 && (
         <>
-          <h3 className="mt-6 font-black">보기 원문 ↔ 쉬운 말</h3>
+          <h3 className="mt-6 font-black">{r.choices.some(c=>c.original) ? "보기 원문 ↔ 쉬운 말" : "보기별 쉬운 풀이"}</h3>
           <ol className="mt-3 grid gap-2.5">
             {r.choices.map((c) => (
               <li
@@ -718,9 +760,7 @@ function PassageResult({
                     {c.easy}
                   </p>
                   {c.note && (
-                    <p className="mt-2 leading-[1.85] text-[var(--dim)]">
-                      {c.note}
-                    </p>
+                    <div className="mt-2 text-[var(--dim)]"><AnswerText text={c.note}/></div>
                   )}
                 </div>
               </li>
@@ -737,9 +777,7 @@ function PassageResult({
           }}
         >
           <h3 className="font-black">그래서, 왜 이게 정답일까요?</h3>
-          <p className="mt-2 whitespace-pre-wrap text-[17px] font-bold leading-[1.9]">
-            {r.answerWhy}
-          </p>
+          <div className="mt-2"><AnswerText text={r.answerWhy}/></div>
         </div>
       )}
 
