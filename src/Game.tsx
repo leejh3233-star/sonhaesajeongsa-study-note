@@ -3,7 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { MUST_KNOW_ITEMS } from "./MustKnow";
 import { ExamCaution } from "./components/ExamCaution";
-import extraFacts from "./extraFacts.json";
+import {allBlanks,factText,promptFor,findBlank,type FactBlank} from './lib/factBlanks'
+import {newFactRound,validFactRound,wrongBlanks,selectVariant,rememberVariant,orderedBlank,pickBlank,nextBlank,type FactRound} from './lib/factRound'
+import {distractorsFor,distinctWords,quizMeaning} from './lib/wordSteps'
+import {TermBridge,WordContrast} from './learn/TermBridge'
+import {FactBridge,WhyChoice,revealReview} from './learn/FactBridge'
+import {moneyText} from './lib/money'
+import {SoundIcon} from './learn/Voice'
 import { book } from "./lib/review";
 import { getMustKnowProgress } from "./lib/store";
 import {
@@ -48,7 +54,48 @@ export interface GameStats {
   last7: { day: string; reviewed: number }[];
 }
 
-type Mode = "hub" | "speed" | "number" | "match" | "survival" | "review";
+type Mode = "hub" | "speed" | "number" | "match" | "survival" | "review" | "slow";
+
+function GameSymbol({id}:{id:Mode}){
+  return <svg width="62" height="58" viewBox="0 0 80 72" fill="none" stroke="#192e52" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" className="shrink-0">
+    <ellipse cx="40" cy="63" rx="30" ry="6" stroke="none" fill="#071633" opacity=".3"/>
+    {id==="speed"?<>
+      <g transform="rotate(10 40 39)">
+        <rect x="36" y="4" width="12" height="12" fill="#acd3ff"/>
+        <rect x="32" y="3" width="20" height="7" rx="3" fill="#f7fbff"/>
+        <path d="m58 18 6-7 7 7-7 6" fill="#ff906f"/>
+        <circle cx="42" cy="39" r="26" fill="#aedaff"/>
+        <circle cx="42" cy="39" r="20.5" fill="white"/>
+        <path d="M42 22v3m17 14h-3M42 56v-3m-17-14h3M42 39l10-8m-16 3 6 5"/>
+        <circle cx="42" cy="39" r="3.4" fill="#ff916f"/>
+      </g>
+      <path fill="#ffda68" d="M19 19 4 42h12l-5 16 21-26H19l5-13Z"/>
+    </>:id==="number"?<>
+      <g transform="rotate(-10 36 34)">
+        <rect x="12" y="8" width="46" height="54" rx="9" fill="#dceeff"/>
+        <rect x="19" y="15" width="32" height="15" rx="3" fill="#90e6d2"/>
+        <path d="M39 20h6l-6 6M21 39h4m7 0h4m7 0h4m-26 10h4m7 0h4m7 0h4" strokeWidth="4.5"/>
+      </g>
+      <circle cx="56" cy="46" r="17" fill="#ffda68"/>
+      <path d="m50 52 12-12"/><circle cx="50" cy="41" r="2"/><circle cx="62" cy="51" r="2"/>
+    </>:id==="match"?<>
+      <g transform="rotate(-13 28 35)">
+       <rect x="9" y="11" width="35" height="46" rx="6" fill="#c2eaff"/>
+       <path d="m16 33 7 7 12-14" strokeWidth="4.8" stroke="#175b9d"/>
+      </g>
+      <g transform="rotate(12 51 36)">
+       <rect x="34" y="15" width="35" height="46" rx="6" fill="#fffdf5"/>
+       <path d="m42 38 6 6 13-15" strokeWidth="4.8" stroke="#007354"/>
+      </g>
+      <path fill="#ffdb64" d="m44 2 3 6 6 2-6 3-3 6-3-6-6-3 6-2Z"/>
+    </>:<>
+      <path d="M40 5c8 6 17 10 28 10v18q0 20-28 32Q12 53 12 33V15Q26 15 40 5Z" fill="#ffcf5a"/>
+      <path d="M40 13q10 7 21 8v13q0 13-21 23Q19 47 19 34V21q11-1 21-8Z" fill="#fff7e8"/>
+      <path d="M40 47 28 35C19 23 33 18 40 27c7-9 21-4 12 8Z" fill="#fa6379"/>
+      <path d="M30 29q0-2 3-2" stroke="#fff"/>
+    </>}
+  </svg>
+}
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -131,7 +178,10 @@ interface Question {
   title: string; // 틀렸을 때 복습 목록에 보여 줄 이름
   easy: string;
   note: string; // 정답을 이해하는 데 필요한 쉬운 설명
-  tip?: string;
+  fact?: Fact;
+  picked?: number;
+  contrasts?: string[];
+  wordKeys?: string[];
 }
 
 function termQuestion(pool: GameTerm[], all: GameTerm[], used: Set<string>): Question {
@@ -149,51 +199,41 @@ function termQuestion(pool: GameTerm[], all: GameTerm[], used: Set<string>): Que
     all.filter((t) => t.key !== term.key && t.subject === term.subject && t.group !== term.group),
   );
   const others = shuffle(all.filter((t) => t.key !== term.key && t.subject !== term.subject));
-  const distractors = distinct([term, ...sameGroup, ...sameSubject, ...others]).slice(1, 4);
+  const distractors = distractorsFor(term,[...sameGroup, ...sameSubject, ...others]);
   const reverse = Math.random() < 0.3;
   const optionTerms = shuffle([term, ...distractors]);
   return {
     key: term.key,
     label: reverse ? "이 용어의 뜻은?" : "이 뜻의 용어는?",
-    prompt: reverse ? term.term : term.easy,
-    options: optionTerms.map((t) => (reverse ? t.easy : t.term)),
+    prompt: reverse ? term.term : quizMeaning(term),
+    wordKeys: optionTerms.map(t=>t.key),
+    options: optionTerms.map((t) => (reverse ? quizMeaning(t) : t.term)),
+    contrasts: optionTerms.map((t) => reverse ? "이 뜻은 ‘"+t.term+"’에 해당해요." : "‘"+t.term+"’의 뜻은 다음과 같아요. "+quizMeaning(t)),
     answerIdx: optionTerms.findIndex((t) => t.key === term.key),
     title: term.term,
-    easy: term.easy,
+    easy: quizMeaning(term),
     note: "",
   };
 }
 
 type Fact = (typeof MUST_KNOW_ITEMS)[number];
-const factOptions = new Map(extraFacts
-  .filter((f) => f.options.length === 4 && new Set(f.options).size === 4 && f.options.includes(f.answer))
-  .map((f) => [f.key, f.options]));
-const facts = MUST_KNOW_ITEMS.filter((f) =>
-  TRACK === "차량" || TRACK === "재물" ? factOptions.get(f.key)?.includes(f.answer) : true,
-);
+const facts = MUST_KNOW_ITEMS.filter(f=>allBlanks.some(b=>b.itemKey===f.key))
+const byKey = new Map(facts.map(f=>[f.key,f]))
+const allowed = new Set(byKey.keys())
+const isSavedRun=(v:unknown):v is FactRound|null=>v===null||validFactRound(v,allowed)
 
-function numberOptions(item: Fact) {
-  const options = factOptions.get(item.key);
-  if (options) return shuffle(options);
-  // 기존 1차·신체 자료는 같은 과목, 같은 유형의 보기부터 사용한다.
-  const rank = (other: Fact) => Number(other.subject !== item.subject) * 2 + Number(other.kind !== item.kind);
-  const others = shuffle(facts).sort((a, b) => rank(a) - rank(b));
-  return shuffle([...new Set([item.answer, ...others.map((f) => f.answer)])].slice(0, 4));
+function makeNumber(item: Fact,blank: FactBlank,randomize=true): Question {
+  const options = randomize?shuffle(blank.options):blank.options;
+  const prompt = promptFor(blank)
+  return {
+    key: item.key, label: label(item.subject), fact: item, prompt, options,
+    answerIdx: options.indexOf(blank.answer), title: prompt,
+    easy: blank.answer, note: item.easy,
+  };
 }
 
-function makeNumber(item: Fact): Question {
-  const options = numberOptions(item);
-  return {
-    key: item.key,
-    label: label(item.subject),
-    prompt: item.title,
-    options,
-    answerIdx: options.indexOf(item.answer),
-    title: item.title,
-    easy: item.answer,
-    note: item.easy,
-    tip: item.trap,
-  };
+function recordVariant(q:Question){
+  if(q.fact)rememberVariant(q.key,q.easy)
 }
 
 function numberQuestion(pool: Fact[], used: Set<string>) {
@@ -203,7 +243,7 @@ function numberQuestion(pool: Fact[], used: Set<string>) {
   const missed = (f: Fact) => Number(memory[f.key]?.step === 0 && memory[f.key]?.lapses > 0);
   const item = shuffle(remaining.length ? remaining : pool).sort((a, b) => missed(b) - missed(a))[0]!;
   used.add(item.key);
-  return makeNumber(item);
+  return makeNumber(item,selectVariant(item.key,!!missed(item)));
 }
 
 /* ── 공용 조각 ── */
@@ -234,6 +274,26 @@ function Confetti() {
       ))}
     </div>
   );
+}
+
+function ChoiceNotes({q,selected=q.picked,short=false}:{q:Question;selected?:number;short?:boolean}){
+ const picked=selected==null?undefined:q.options[selected]
+ const wrong=selected!=null&&selected!==q.answerIdx
+ const display=q.fact?factText:moneyText
+ return <div className="answerReview">
+   {wrong&&picked&&<p className="pickedWrong"><strong>✕ 내가 고른 오답</strong>　{display(picked)}</p>}
+   {q.fact?<><p className="correctText"><strong>{wrong?"✓ 정답":"✓ 맞혔어요!"}</strong>　{display(q.easy)}</p>
+     <WhyChoice itemKey={q.key} answer={q.easy} picked={picked}/>
+     <p><strong>쉽게 말하면</strong>　{display(q.note)}</p>
+     <FactBridge fact={q.fact} answer={q.easy} picked={picked}/>
+     <ExamCaution itemKey={q.key} answer={q.easy} tip={q.fact.trap} collapsible={short}/>
+   </>:<>
+     {wrong&&q.contrasts?.[selected]&&<p>{display(q.contrasts[selected])}</p>}
+     <p className="correctText"><strong>✓ {q.title}</strong>　{display(q.easy)}</p>
+     {wrong&&<WordContrast id={q.key} picked={q.wordKeys?.[selected]}/>}
+     <TermBridge id={q.key} picked={selected==null?undefined:q.wordKeys?.[selected]}/>
+   </>}
+ </div>
 }
 
 function ResultCard({
@@ -282,12 +342,10 @@ function ResultCard({
         <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-3.5 text-left">
           <p className="font-black">틀린 것 복습하기</p>
           <ul className="mt-2 space-y-2.5">
-            {wrongs.map((q) => (
-              <li key={q.key} className="text-sm leading-relaxed">
-                <span className="font-black">{q.title}</span>
-                <span className="correctText block"><strong>{q.tip ? "✓ 정답" : "뜻"}</strong>　{q.easy}</span>
-                {q.note && <span className="block">{q.note}</span>}
-                {q.tip && <ExamCaution itemKey={q.key} tip={q.tip} collapsible/>}
+            {wrongs.map((q,i) => (
+              <li key={q.key+'-'+i} className="leading-relaxed">
+                {q.fact&&<span className="font-black">{q.title}</span>}
+                <ChoiceNotes q={q} short/>
               </li>
             ))}
           </ul>
@@ -313,68 +371,57 @@ function ResultCard({
   );
 }
 
-// 채점 즉시 일정이 바뀌므로, 복습을 시작할 때 이번 판의 문항만 고정한다.
-function NumberReview({ items, onAnswer, onHub }: {
-  items: Fact[];
-  onAnswer: (termKey: string, correct: boolean) => void;
-  onHub: () => void;
-}) {
-  const [questions] = useState(() => shuffle(items).map(makeNumber));
-  const [at, setAt] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [wins, setWins] = useState(0);
-  const q = questions[at];
-  if (!q) return (
-    <section className="round">
+// 현재 화면에서 각 보기의 채점은 한 번만 남긴다. 복습 대상이 줄어도 이번 판은 끝까지 유지한다.
+function NumberReview({run,slow,save,onAnswer,onHub,retry}:{
+  run:FactRound; slow:boolean; save:(run:FactRound)=>void
+  onAnswer:(key:string,correct:boolean)=>void; onHub:()=>void; retry:(b:FactBlank[])=>void
+}){
+  const {items,at,picks}=run, row=items[at]
+  const heading=slow?'천천히 풀기':'숫자 오답'
+  if(!row){
+    const wrong=wrongBlanks(run)
+    return <section className="round" aria-label="숫자 연습 결과">
       <div className="flipNote" role="status">
-        <h2>숫자 오답 복습 완료</h2>
-        {questions.length > 0 && <p>{questions.length}개 중 {wins}개를 맞혔어요.</p>}
-        {wins < questions.length && <p>남은 {questions.length - wins}개는 게임 목록에서 다시 풀 수 있어요.</p>}
+        <h2>{slow?'천천히 풀기 완료':'숫자 오답 복습 완료'}</h2>
+        <p>{items.length}개 중 {items.length-wrong.length}개를 맞혔어요.</p>
+        {wrong.length>0&&<p>방금 헷갈린 문제만 한 번 더 풀어 볼까요?</p>}
       </div>
+      {wrong.length>0&&<button className="launch" type="button" onClick={()=>retry(wrong)}>오답 {wrong.length}개만 다시 풀기</button>}
       <button className="launch" type="button" onClick={onHub}>게임 목록으로</button>
     </section>
-  );
-  return (
-    <section className="round">
-      <div className="row">
-        <b>숫자 오답　{at + 1} / {questions.length}</b>
-        <button type="button" onClick={onHub}>게임 목록</button>
+  }
+  const q=makeNumber(byKey.get(row.key)!,orderedBlank(row),false)
+  const selected=picks[at]
+  const answered=at<picks.length
+  function pick(i:number){
+    const next=pickBlank(run,i)
+    if(next===run)return
+    save(next)
+    if(i!==q.answerIdx)recordVariant(q)
+    onAnswer(q.key,i===q.answerIdx)
+  }
+  return <section className="round sn-untimed" aria-label={heading}>
+    <div className="row">
+      <b>{heading}　{at+1} / {items.length}</b>
+      <button type="button" onClick={onHub}>게임 목록</button>
+    </div>
+    <div className="rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
+      <p className="text-sm font-black text-[var(--accent)]">{q.label} · 시간 제한 없음</p>
+      <h3 className="mt-2 text-lg font-black">{q.prompt}</h3>
+      <div className="mt-4 grid gap-2">
+        {q.options.map((option,i)=><button key={option} type="button" disabled={answered}
+           onClick={e=>{pick(i);revealReview(e.currentTarget)}} className={`rounded-2xl px-4 py-3.5 text-left font-bold leading-snug ${
+             answered&&i===q.answerIdx?'answerChip':i===selected?'mistakeChip':'bg-[var(--surface2)]'
+           }`}>{factText(option)}{answered&&i===q.answerIdx?' ✓':i===selected?' ✕':''}</button>)}
       </div>
-      <div className="rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
-        <p className="text-sm font-black text-[var(--accent)]">{q.label}</p>
-        <h3 className="mt-2 text-lg font-black">{q.prompt}</h3>
-        <div className="mt-4 grid gap-2">
-          {q.options.map((option, i) => (
-            <button key={option} type="button" disabled={picked !== null}
-              onClick={() => {
-                if (picked !== null) return;
-                const correct = i === q.answerIdx;
-                setPicked(i);
-                if (correct) setWins((n) => n + 1);
-                onAnswer(q.key, correct);
-              }}
-              className={`rounded-2xl px-4 py-3.5 text-left font-bold leading-snug ${
-                picked !== null && i === q.answerIdx ? "answerChip"
-                  : i === picked ? "mistakeChip" : "bg-[var(--surface2)]"
-              }`}>
-              {option}{picked !== null && i === q.answerIdx ? " ✓" : i === picked ? " ✕" : ""}
-            </button>
-          ))}
-        </div>
-        {picked !== null && <div role="status" className="mt-4 text-sm leading-relaxed">
-          {picked !== q.answerIdx && <p className="pickedWrong"><strong>✕ 내가 고른 오답</strong>　{q.options[picked]}</p>}
-          <p className="correctText"><strong>{picked===q.answerIdx?"✓ 맞혔어요!":"✓ 정답"}</strong>　{q.easy}</p>
-          <p><strong>쉽게 말하면</strong>　{q.note}</p>
-          <ExamCaution itemKey={q.key} tip={q.tip}/>
-        </div>}
-      </div>
-      {picked !== null && <button type="button" className="launch" onClick={() => {
-        setAt((n) => n + 1);
-        setPicked(null);
-        scrollPageToTop();
-      }}>{at + 1 < questions.length ? "다음 문제" : "결과 보기"}</button>}
-    </section>
-  );
+      {answered&&<div role="status" className="mt-4 leading-relaxed">
+        <ChoiceNotes q={q} selected={selected}/>
+      </div>}
+    </div>
+    {answered&&<button type="button" className="launch" onClick={()=>{save(nextBlank(run));scrollPageToTop()}}>
+      {at+1<items.length?'다음 문제':'결과 보기'}
+    </button>}
+  </section>
 }
 
 /* ── 스피드·서바이벌 공용 엔진 ── */
@@ -393,7 +440,7 @@ function ChoiceGame({
   pool: GameTerm[];
   all: GameTerm[];
   numberPool: Fact[];
-  onReview?: () => void;
+  onReview: (wrong:FactBlank[]) => void;
   active: boolean;
   soundOn: boolean;
   onAnswer: (termKey: string, correct: boolean) => void;
@@ -460,13 +507,14 @@ function ChoiceGame({
   const finish = useCallback(
     (finalScore: number, finalCorrect: number) => {
       setPhase("done");
+      requestAnimationFrame(()=>{if(stateRef.current.active&&!document.hidden)scrollPageToTop()});
       const bestKey = `game:best-${kind}`;
       const prev = readStored<number>(bestKey, 0, isFiniteNumber);
       const value = kind === "survival" ? finalCorrect : finalScore;
       if (value > prev) {
         writeStored(bestKey, value);
         setIsRecord(true);
-        if (soundOn) {
+        if (soundOn&&stateRef.current.active&&!document.hidden) {
           beep(784, 140);
           beep(988, 140, 120);
           beep(1318, 260, 240);
@@ -476,32 +524,21 @@ function ChoiceGame({
     [kind, soundOn],
   );
 
-  // 60초 타이머 — 다른 탭으로 가거나 일시정지하면 멈춘다.
+  // 앱 안에서 화면을 바꾸거나 브라우저를 가리면 남은 시간을 깎지 않는다.
   useEffect(() => {
     if (!timed || phase !== "playing" || paused || !active) return;
-    const id = setInterval(() => {
-      setRemaining((r) => {
-        const next = Math.max(0, r - 0.1);
-        if (next <= 0) {
-          clearInterval(id);
-          setScore((s) => {
-            setCorrectCount((c) => {
-              finish(s, c);
-              return c;
-            });
-            return s;
-          });
-        }
-        return next;
-      });
-    }, 100);
-    return () => clearInterval(id);
-  }, [timed, phase, paused, active, finish]);
-
+    const id = setInterval(()=>{
+      if(!document.hidden)setRemaining(r=>Math.max(0,Math.round(r*10-1)/10))
+    },100)
+    return ()=>clearInterval(id)
+  }, [timed, phase, paused, active])
+  useEffect(()=>{
+    if(timed&&phase==="playing"&&remaining<=0)finish(score,correctCount)
+  },[timed,phase,remaining,finish,score,correctCount])
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const pick = (idx: number) => {
-    if (!question || picked !== null || phase !== "playing" || paused) return;
+    if (!question || picked !== null || phase !== "playing" || paused || !active || remaining<=0) return;
     const correct = idx === question.answerIdx;
     setPicked(idx);
     setAsked((a) => a + 1);
@@ -512,16 +549,13 @@ function ChoiceGame({
       const gained = 100 + combo * 10;
       setGain(gained);
       setScore((s) => s + gained);
-      setCombo((c) => {
-        setBestCombo((b) => Math.max(b, c + 1));
-        return c + 1;
-      });
+      setBestCombo(b=>Math.max(b,combo+1))
+      setCombo(combo+1)
       setCorrectCount((c) => c + 1);
     } else {
       setCombo(0);
-      setWrongs((w) =>
-        w.some((q) => q.key === question.key) ? w : [...w, question],
-      );
+      recordVariant(question);
+      setWrongs(w=>[...w.filter(q=>q.key!==question.key||q.easy!==question.easy),{...question,picked:idx}]);
       if (timed) setRemaining((r) => Math.max(0, r - 3));
       else {
         nextLives = lives - 1;
@@ -532,14 +566,8 @@ function ChoiceGame({
       () => {
         if (stateRef.current.phase !== "playing") return;
         if (!timed && nextLives <= 0) {
-          setScore((s) => {
-            setCorrectCount((c) => {
-              finish(s, c);
-              return c;
-            });
-            return s;
-          });
-          return;
+          finish(score,correctCount)
+          return
         }
         nextQuestion();
       },
@@ -563,7 +591,7 @@ function ChoiceGame({
           ...(timed ? [] : [`점수 ${score.toLocaleString()}점`]),
         ]}
         wrongs={wrongs}
-        onReview={kind === "number" && wrongs.length ? onReview : undefined}
+        onReview={kind === "number" && wrongs.length ? ()=>onReview(wrongs.map(q=>findBlank(q.key,q.easy)!)) : undefined}
         onRetry={() => {
           setQuestion(null);
           start();
@@ -576,7 +604,7 @@ function ChoiceGame({
   const timePct = Math.max(0, Math.min(100, (remaining / 60) * 100));
   return (
     <div className="mt-4">
-      <div className="flex items-center gap-2">
+      <div className="sn-game-header flex items-center gap-2">
         <button
           type="button"
           onClick={onHub}
@@ -590,7 +618,7 @@ function ChoiceGame({
             aria-label={`남은 시간 ${Math.ceil(remaining)}초`}
             className={`rounded-full px-3.5 py-2 font-black shadow-sm ${
               remaining <= 10
-                ? "bg-[var(--coral)] text-white"
+                ? "bg-[var(--coral)] text-[var(--on-accent)]"
                 : "bg-[var(--surface)]"
             }`}
           >
@@ -637,12 +665,12 @@ function ChoiceGame({
 
       <div className="relative mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm">
         {combo >= 2 && (
-          <p className="game-pop absolute right-4 top-4 rounded-full bg-[var(--amber)] px-3 py-1 font-black text-[#5c3d00]">
+          <p className="game-pop ml-auto mb-2 w-fit rounded-full bg-[var(--amber)] px-3 py-1 font-black text-[#5c3d00]">
             🔥 {combo}콤보
           </p>
         )}
         {gain !== null && picked !== null && (
-          <p className="game-pop absolute left-4 top-4 font-black text-[var(--mint)]">
+          <p className="game-pop mb-1 font-black text-[var(--mint)]">
             +{gain}
           </p>
         )}
@@ -668,7 +696,7 @@ function ChoiceGame({
               {kind === "speed" && " · 틀리면 −3초"}
             </p>
             <p className="mt-2 min-h-16 text-xl font-black leading-snug">
-              {question.prompt}
+              {moneyText(question.prompt)}
             </p>
             <div className="mt-4 grid gap-2">
               {question.options.map((opt, i) => {
@@ -687,7 +715,7 @@ function ChoiceGame({
                     onClick={() => pick(i)}
                     className={`rounded-2xl px-4 py-3.5 text-left font-bold leading-snug ${cls}`}
                   >
-                    {opt}
+                    {question.fact?factText(opt):moneyText(opt)}
                     {picked !== null && isAnswer && " ✓"}
                     {picked !== null && isPicked && !isAnswer && " ✕"}
                   </button>
@@ -696,7 +724,7 @@ function ChoiceGame({
             </div>
             {picked !== null && picked !== question.answerIdx && (
               <p role="status" className="mt-3 text-sm font-bold leading-relaxed">
-                <span className="correctText">✓ 정답　{question.options[question.answerIdx]}</span>
+                <span className="correctText">✓ 정답　{(question.fact?factText:moneyText)(question.options[question.answerIdx])}</span>
                 <span className="block text-[var(--dim)]">게임이 끝나면 틀린 문제를 다시 볼 수 있어요.</span>
               </p>
             )}
@@ -751,7 +779,7 @@ function MatchGame({
   const lockRef = useRef(false);
 
   const start = useCallback(() => {
-    const pickedTerms = weakFirst(pool).slice(0, maxPairs);
+    const pickedTerms = distinctWords(weakFirst(pool),maxPairs);
     setPairTerms(pickedTerms);
     setTiles(
       shuffle([
@@ -765,7 +793,7 @@ function MatchGame({
           id: `${t.key}-easy`,
           termKey: t.key,
           kind: "easy" as const,
-          text: t.easy,
+          text: quizMeaning(t),
         })),
       ]),
     );
@@ -787,7 +815,7 @@ function MatchGame({
 
   useEffect(() => {
     if (done || !active) return;
-    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const id = setInterval(() => {if(!document.hidden)setSeconds(s=>s+1)}, 1000);
     return () => clearInterval(id);
   }, [done, active]);
 
@@ -861,7 +889,7 @@ function MatchGame({
             options: [],
             answerIdx: 0,
             title: t.term,
-            easy: t.easy,
+            easy: quizMeaning(t),
             note: "",
           }))}
         onRetry={start}
@@ -872,7 +900,7 @@ function MatchGame({
 
   return (
     <div className="mt-4">
-      <div className="flex items-center gap-2">
+      <div className="sn-game-header flex items-center gap-2">
         <button
           type="button"
           onClick={onHub}
@@ -897,7 +925,7 @@ function MatchGame({
           const isPicked = picked?.id === tile.id;
           const isWrong = wrongPair.has(tile.id);
           let cls = "bg-[var(--surface)]";
-          if (isMatched) cls = "bg-[var(--mint)] text-white opacity-45";
+          if (isMatched) cls = "bg-[var(--mint)] text-[var(--on-accent)]";
           else if (isWrong) cls = "game-shake mistakeChip";
           else if (isPicked) cls = "bg-[var(--accent)] text-[var(--on-accent)]";
           return (
@@ -949,7 +977,7 @@ export function Game({
   const [mode, setMode] = usePersistentState<Mode>(
     "game:mode",
     "hub",
-    isOneOf<Mode>("hub", "speed", "number", "match", "survival", "review"),
+    isOneOf<Mode>("hub", "speed", "number", "match", "survival", "review", "slow"),
   );
   const [subject, setSubject] = usePersistentState<string>(
     "game:subject",
@@ -967,6 +995,8 @@ export function Game({
     isBoolean,
   );
 
+  const [slowRound,saveSlow]=usePersistentState<FactRound|null>("game:slow-round",null,isSavedRun);
+  const [reviewRound,saveReview]=usePersistentState<FactRound|null>("game:review-round",null,isSavedRun);
   const queryClient = useQueryClient();
   const { scope, pool } = useMemo(() => {
     const scope = terms.filter((t) => subject === "all" || t.subject === subject);
@@ -982,6 +1012,8 @@ export function Game({
   const pairs = Math.min(pool.length, maxPairs);
   const canPlay = (id: Mode) => {
     if (id === "number") return numberPool.length > 0;
+    if (id === "slow") return !!slowRound;
+    if (id === "review") return !!reviewRound;
     if (id === "match") return pairs >= 2;
     if (id === "speed" || id === "survival") return pool.length > 0 && scope.length >= 2;
     return true;
@@ -1002,8 +1034,24 @@ export function Game({
     setTimeout(() => void queryClient.invalidateQueries({ queryKey: ["mustknow"] }), 0);
   };
 
-  if (mode === "review") {
-    return <NumberReview items={missed} onAnswer={recordNumber} onHub={goHub} />;
+  const startReview=(blanks:FactBlank[])=>{
+    if(!blanks.length)return
+    saveReview(newFactRound(shuffle(blanks),shuffle))
+    open('review')
+  }
+  const slow=mode==="slow"
+  const run=slow?slowRound:mode==="review"?reviewRound:null
+  if(run){
+    return <NumberReview run={run} slow={slow} save={slow?saveSlow:saveReview} onAnswer={recordNumber} onHub={goHub} retry={startReview}/>
+  }
+  const pendingSlow=slowRound&&slowRound.at<slowRound.items.length?slowRound:null
+  const pendingReview=reviewRound&&reviewRound.at<reviewRound.items.length?reviewRound:null
+  const slowCount=Math.min(5,numberPool.length)
+  const startSlow=()=>{
+    if(!slowCount)return
+    const selected=shuffle(numberPool).slice(0,slowCount)
+    saveSlow(newFactRound(selected.map(f=>selectVariant(f.key,missed.includes(f))),shuffle))
+    open("slow")
   }
   if (availableMode && (mode === "speed" || mode === "number" || mode === "survival")) {
     return (
@@ -1013,7 +1061,7 @@ export function Game({
         pool={pool}
         all={scope}
         numberPool={numberPool}
-        onReview={missed.length ? () => open("review") : undefined}
+        onReview={startReview}
         active={active}
         soundOn={soundOn}
         onAnswer={mode === "number" ? recordNumber : onAnswer}
@@ -1042,7 +1090,6 @@ export function Game({
 
   const games: {
     id: Mode;
-    emoji: string;
     title: string;
     desc: string;
     best: string;
@@ -1050,35 +1097,31 @@ export function Game({
   }[] = [
     {
       id: "speed",
-      emoji: "⚡",
       title: "60초 스피드",
       desc: "용어와 뜻 맞히기 · 오답은 −3초",
       best: bestSpeed > 0 ? `최고 ${bestSpeed.toLocaleString()}점` : "아직 기록이 없어요",
-      bg: "linear-gradient(135deg,#2f4bff,#7c3aed)",
+      bg: "linear-gradient(135deg,#2744ae,#6632ae)",
     },
     {
       id: "number",
-      emoji: "🔢",
       title: "숫자 함정 스피드",
       desc: `60초 동안 숫자와 조건 구별하기 · ${numberPool.length}개`,
       best: bestNumber > 0 ? `최고 ${bestNumber.toLocaleString()}점` : "아직 기록이 없어요",
-      bg: "linear-gradient(135deg,#e8590c,#ffb020)",
+      bg: "linear-gradient(135deg,#a53c13,#865100)",
     },
     {
       id: "match",
-      emoji: "🧩",
       title: "짝 맞추기",
       desc: `용어와 뜻 ${pairs}쌍 연결하기`,
       best: bestMatch > 0 ? `최고 ${bestMatch}초` : "아직 기록이 없어요",
-      bg: "linear-gradient(135deg,#0ca678,#0b7285)",
+      bg: "linear-gradient(135deg,#006650,#125776)",
     },
     {
       id: "survival",
-      emoji: "❤️",
       title: "서바이벌",
       desc: "세 번 틀릴 때까지 용어 맞히기",
       best: bestSurvival > 0 ? `최고 ${bestSurvival}문제` : "아직 기록이 없어요",
-      bg: "linear-gradient(135deg,#e03131,#ff6b5e)",
+      bg: "linear-gradient(135deg,#ad2640,#872859)",
     },
   ];
 
@@ -1129,16 +1172,22 @@ export function Game({
         </button>
       </div>
 
-      {missed.length > 0 && (
-        <button type="button" onClick={() => open("review")}
-          className="mt-3 flex w-full justify-between gap-2 rounded-2xl bg-[var(--surface)] p-4 font-black text-[var(--accent)] shadow-sm">
-          <span>숫자 오답 다시 풀기</span><span>{missed.length}개 →</span>
-        </button>
-      )}
+      {pendingSlow&&<button type="button" className="sn-game-row" onClick={()=>open('slow')}>
+        <span>천천히 이어 풀기</span><span>{pendingSlow.at+1} / {pendingSlow.items.length} ›</span>
+      </button>}
+      {pendingReview?<button type="button" className="sn-game-row" onClick={()=>open('review')}>
+        <span>숫자 오답 이어 풀기</span><span>{pendingReview.at+1} / {pendingReview.items.length} ›</span>
+      </button>:missed.length>0&&<button type="button" className="sn-game-row" onClick={()=>startReview(missed.map(f=>selectVariant(f.key,true)))}>
+        <span>숫자 오답 다시 풀기</span><span>{missed.length}개 ›</span>
+      </button>}
+      {slowCount>0&&!pendingSlow&&<button type="button" className="sn-game-row sn-no-clock" data-practice="slow" onClick={startSlow}>
+        <SoundIcon/><span><b>숫자·조건 {slowCount}문제 천천히</b><small>시간 제한 없이 한 문제씩 듣고 복습해요</small></span><span aria-hidden="true">›</span>
+      </button>}
       <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
         {games.map((g) => (
           <button
             key={g.id}
+            data-game={g.id}
             type="button"
             disabled={!canPlay(g.id)}
             onClick={() => open(g.id)}
@@ -1146,10 +1195,8 @@ export function Game({
             style={{ background: canPlay(g.id) ? g.bg : undefined }}
           >
             <span className="flex items-center justify-between gap-2">
-              <span className="text-3xl" aria-hidden>
-                {g.emoji}
-              </span>
-              <span className="rounded-full bg-white/25 px-2.5 py-1 text-xs font-black">
+              <GameSymbol id={g.id}/>
+              <span className="rounded-2xl px-2.5 py-1 text-sm font-black" style={{background:canPlay(g.id)?"#101e393b":"var(--surface2)"}}>
                 {canPlay(g.id) ? g.best : "범위 변경"}
               </span>
             </span>
@@ -1229,7 +1276,7 @@ export function Game({
                 className="rounded-xl bg-[var(--surface2)] px-3 py-2.5 text-left"
               >
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-black" style={{ color: s.color }}>
+                  <span className="text-sm font-black" style={{ color: `color-mix(in srgb, ${s.color} 44%, var(--text))` }}>
                     {s.label}
                   </span>
                   <span className="text-xs font-bold text-[var(--dim)]">

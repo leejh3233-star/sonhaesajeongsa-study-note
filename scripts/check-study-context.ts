@@ -99,6 +99,10 @@ for(const row of cases){
 }
 // 검색 범위 변화 관찰용 수치다. 과목 표시를 찾은 횟수로 정답률을 평가하지 않는다.
 const names=ALL_TERMS.filter(t=>checked(t.term,t.subject).includes('['+t.subject+' ·')).length
+assert.equal(names,ALL_TERMS.length,'과목·표제어가 같은 단독 질문은 독립적인 정의를 제공해야 함')
+assert.equal(checked('요건','의학이론'),'')
+assert(!checked('단체보험의 요건 확인','보험계약법').includes('어떤 효과가 생기려면'))
+assert(!checked('장해 확정 180일 규칙','제3보험').includes('180일'))
 const matches=papers.map(p=>checked(p.topic,p.subject).split('\n').filter(line=>line.startsWith('['+p.subject+' ·')))
 const topics=matches.filter(lines=>lines.length>0).length
 const withContent=matches.filter(lines=>lines.some(line=>!line.includes('분류만 일치'))).length
@@ -110,6 +114,7 @@ console.log('같은 과목 자료 검색 건수', '표제어 '+names+'/'+ALL_TER
 const {pageExam}=await import('../src/lib/materialExam')
 const {default:regions}=await import('../src/examRegions.json')
 const ids=new Set<string>()
+const multiPage=new Set<string>(),commonHere=new Set<string>(),commonElsewhere=new Set<string>()
 let pages=0
 for(const [id,sheet] of Object.entries(regions)){
   assert(!pageExam(id,0)&&!pageExam(id,sheet.pages+1))
@@ -125,10 +130,25 @@ for(const [id,sheet] of Object.entries(regions)){
     assert.deepEqual(actual,expected,id+' '+n+'쪽')
     for(const number of actual)ids.add(id+'-'+number)
     if(!match)continue
-    assert(match.body.includes(id.startsWith('1-')?'확정답안':'학습용'))
+    assert(match.intro.includes(id.startsWith('1-')?'확정답안':'학습용'))
+    assert.deepEqual(match.items.map(entry=>entry.q.number),expected,id+' '+n+'쪽 번호')
+    for(const {q,id:paperId,pages:home,shared,details} of match.items){
+      assert(home.includes(n),paperId)
+      const areas=sheet.items[q.number-1]
+      const sharedPages=areas.filter(a=>(counts.get(a.join())??0)>1).map(a=>a[0])
+      assert.deepEqual(shared,[...new Set(sharedPages)],paperId)
+      if(home.length>1)multiPage.add(paperId)
+      if(shared.some(k=>home.includes(k)))commonHere.add(paperId)
+      if(shared.some(k=>!home.includes(k)))commonElsewhere.add(paperId)
+      assert(match.body.includes(details)&&details.startsWith(q.number+'번 · '),paperId)
+      const round=q.year-1977
+      assert.equal(paperId,q.stage===1?[round,q.subject,q.number].join('-'):papers.find(p=>
+        p.subject===q.subject&&p.year===q.year&&p.number===q.number)?.id)
+    }
     assert(match.context.length<2600)
   }
 }
 assert(!pageExam('constructor',1)&&!pageExam(undefined,1))
 assert.equal(ids.size,2514)
+assert.deepEqual([multiPage.size,commonHere.size,commonElsewhere.size],[147,20,173])
 console.log('PASS 등록 PDF',Object.keys(regions).length,'개',pages,'쪽',ids.size,'문항 및 공통 조건 분리')

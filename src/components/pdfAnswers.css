@@ -1,0 +1,31 @@
+.sn-pdf-answers{word-break:keep-all;overflow-wrap:anywhere;line-height:var(--read-line);min-width:0;background:var(--surface);border-block:1px solid var(--border);scroll-margin:75px 0 100px}
+.sn-pdf-answers>summary{cursor:pointer;color:var(--accent);font-size:var(--read-body);font-weight:780;padding-block:12px;line-height:1.5}
+.sn-pdf-answers .sn-pdf-lead{font-size:max(16px,calc(var(--read-body) - 3px));color:var(--dim);line-height:1.6}
+.sn-pdf-start{scroll-margin:75px 0 94px;outline:none}
+.sn-pdf-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0}
+:root main .sn-pdf-tabs>button{border-radius:12px;background:var(--surface2);border:1px solid var(--border);color:var(--accent);font-size:max(16px,var(--read-caption));line-height:1.5;padding:8px 10px;min-width:45px;min-height:46px;font-weight:800;flex:auto;white-space:normal}
+:root main .sn-pdf-tabs>button[aria-pressed=true]{background:var(--sn-base);border-color:transparent;color:white}
+:root main .sn-pdf-answers :is(button,summary):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sn-pdf-item{padding-top:10px;container-type:inline-size}
+:root main .sn-pdf-item h4{font-size:var(--read-body);font-weight:840;line-height:1.55}
+:root main .sn-pdf-item>b{display:block;color:var(--accent);font-size:var(--read-body);font-weight:820;margin-block:14px 5px}
+:root main .sn-pdf-item .sn-compare{font-size:var(--read-body)}
+.sn-pdf-item .answerText{margin-bottom:15px}
+.sn-pdf-common{padding:9px 12px;margin:10px 0;color:var(--text);border-radius:4px 12px 12px 4px;background:var(--tint);border-left:3px solid var(--accent)}
+.sn-pdf-common b{color:var(--accent)}
+.sn-pdf-item .sn-source{margin:10px 0}
+.sn-pdf-item .sn-source p{margin-block:10px}
+.sn-pdf-item .sn-source summary,.sn-pdf-item .sn-expand summary{min-height:44px;padding:8px 0;line-height:1.55}
+.sn-pdf-item .sn-entry{border:0}
+.sn-pdf-answers>summary,.sn-pdf-answers button,.sn-pdf-answers .sn-source summary{scroll-margin-block:80px 95px}
+@container (max-width:480px){
+ :root main .sn-pdf-item .sn-ribbon{grid-template-columns:minmax(0,1fr);gap:7px}
+ :root main .sn-pdf-item .sn-ribbon>.sn-cell{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;gap:10px;padding:8px 9px}
+ :root main .sn-pdf-item .sn-ribbon>.sn-cell .sn-icon{width:30px;height:30px;flex:none}
+ :root main .sn-pdf-item .sn-ribbon>.sn-cell:not(:last-child)::after{left:16px;top:auto;bottom:-13px;right:auto;transform:rotate(90deg);width:16px;height:16px}
+ :root main .sn-pdf-item .sn-ribbon>.sn-cell>b{font-size:max(16px,var(--read-caption))}
+}
+
+
+.sn-pdf-tabs[role=group]{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr))}
+:root main .sn-pdf-tabs[role=group]>button{padding-inline:3px;white-space:nowrap;line-height:1.4}

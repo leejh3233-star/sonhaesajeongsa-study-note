@@ -1,0 +1,24 @@
+/* 과락을 메운 점수와 평균에 더 필요한 점수를 따로 읽게 한다. */
+.sn-target{scroll-margin-block:68px 90px;border:1px solid var(--border);border-radius:16px;margin:15px 0;overflow:hidden}
+:root main .sn-target-top{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;color:var(--sn-base);background:var(--sn-cloud);font-weight:820;padding:13px 14px;font-size:var(--read-body);line-height:1.6}
+.sn-target-top i{flex:0 0 auto;font-style:normal;font-size:20px}
+.sn-target-body{padding:14px}
+.sn-target-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-bottom:12px}
+.sn-target-steps>div{display:flex;align-items:center;gap:10px;font-size:max(15px,.9em);font-weight:700;padding:10px;background:#fff1d2;color:#713e00;border-radius:12px}
+.sn-target-steps>div+div{background:#d9f6ee;color:#004737}
+.sn-target-steps i{font-weight:800;font-style:normal;width:26px;height:26px;display:grid;place-items:center;border-radius:10px;background:#985500;color:white;font-size:16px;flex:0 0 auto}
+.sn-target-steps>div+div i{background:#00644a}
+.sn-target-steps b{display:block;font-size:var(--read-body)}
+.sn-target-body label{font-size:var(--read-body);font-weight:740}
+.sn-target-body select{width:100%;max-width:100%;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;font-size:max(16px,.95em);font-weight:620;padding:11px 7px;margin:6px 0 12px}
+.sn-target-row,.sn-target-links>div{border-top:1px solid var(--border);padding:13px 0 8px;margin-top:9px}
+.sn-target-n{display:block;font-weight:670;font-variant-numeric:tabular-nums}
+.sn-target-n strong{font-weight:820;color:var(--sn-sea)}
+.sn-target .sn-bar{display:flex;gap:0;height:12px;margin-block:9px}
+.sn-target .sn-bar i{background:#7298d0;border-radius:0}
+.sn-target .sn-bar i.sn-floor{background:repeating-linear-gradient(120deg,#ffd075 0 4px,#9b5804 4px 6px)}
+.sn-target .sn-bar i.sn-mean{background:#00876d}
+.sn-target-total{background:var(--surface2);padding:12px;border-radius:12px}
+.sn-target-links{margin-top:16px}
+.sn-target-links .sn-actions>button{padding:10px 7px;font-size:max(16px,.95em)}
+@media(max-width:380px){.sn-target-body{padding:10px}.sn-target-links .sn-actions>button{flex-basis:100%}}

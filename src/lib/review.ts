@@ -1,3 +1,4 @@
+import {prefix} from '../course'
 import {readStored,writeStored} from '../persist'
 export type Mark='know'|'learning'|'unknown'
 type Review={due:number; step:number; last:number; lapses:number}
@@ -21,4 +22,12 @@ export function schedule(key:string,mark:Mark|'unstudied'){
  else all[key]=update(all[key],mark,Date.now())
  writeStored('review',all)
 }
-export function resetBook(){writeStored('review',{});writeStored('recall:run',null)}
+export function resetBook(){
+ writeStored('review',{});writeStored('recall:run',null);writeStored('book:pocket',null)
+ writeStored('game:slow-round',null);writeStored('game:review-round',null)
+ try{
+   for(const k of Object.keys(window.localStorage)){
+     if(k.startsWith(prefix+'book:recap:')||k.startsWith(prefix+'book:twin:')||k.startsWith(prefix+'game:variant:'))writeStored(k.slice(prefix.length),null)
+   }
+ }catch{}
+}

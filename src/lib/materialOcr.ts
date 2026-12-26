@@ -1,14 +1,3 @@
-import engine from '../vendor/ocr/engine.txt?raw'
-import workerBody from '../vendor/ocr/recognize.js?raw'
-import c0 from '../vendor/ocr/lstm-0.txt?raw'
-import c1 from '../vendor/ocr/lstm-1.txt?raw'
-import c2 from '../vendor/ocr/lstm-2.txt?raw'
-import k0 from '../vendor/ocr/kor-0.txt?raw'
-import k1 from '../vendor/ocr/kor-1.txt?raw'
-import k2 from '../vendor/ocr/kor-2.txt?raw'
-import k3 from '../vendor/ocr/kor-3.txt?raw'
-import k4 from '../vendor/ocr/kor-4.txt?raw'
-
 // 원본은 바꾸지 않고 모바일 메모리에 맞춰 인식용 이미지의 크기만 조절한다.
 async function prepare(img: HTMLImageElement) {
   await img.decode()
@@ -55,7 +44,9 @@ export async function readMaterialPhoto(blob: Blob, signal?: AbortSignal): Promi
     const failure = () => finish(Error('글자를 읽지 못했어요.'))
     signal?.addEventListener('abort', abort, {once:true})
     img.src = url
-    prepare(img).then(image => {
+    // 최초 실행에서는 분리하고 설치 캐시와 개인용 단일 파일에는 함께 넣는다.
+    Promise.all([prepare(img),import('./ocrAssets')]).then(([image,model]) => {
+      const {engine,workerBody,c0,c1,c2,k0,k1,k2,k3,k4}=model
       if (finished) return
       const workerURL = URL.createObjectURL(new Blob([engine, '\n', workerBody], {type:'text/javascript'}))
       try { worker = new Worker(workerURL) } finally { URL.revokeObjectURL(workerURL) }

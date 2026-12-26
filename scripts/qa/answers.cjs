@@ -22,6 +22,7 @@ async function verify(browser,width) {
     locale:'ko-KR',colorScheme:mobile?'light':'dark',reducedMotion:'reduce',serviceWorkers:'block'
   })
   const failures=[],calls=[]
+  let wrongUnit=false
   let expectedAI=false
   try {
     await ctx.route('**/*',async route=>{
@@ -49,7 +50,14 @@ async function verify(browser,width) {
           const minRatio=areas.reduce((sum,r)=>sum+r[4]-r[2],0)/Math.max(...areas.map(r=>r[3]-r[1]))
           assert(height/width>=minRatio*.99,'문항의 공통 조건 또는 이어지는 지문 누락')
           calls.push(createHash('sha256').update(bytes).digest('hex'))
-          return route.fulfill({json:{result:mock}})
+          assert(body.system.includes('내장 학습용 풀이')&&body.system.includes('바로잡은 표현'))
+          if(stage===1)assert(body.system.includes('answer에는 확인한 정답 기호 ③·④'))
+          if(subject==='회계원리'&&stage===2){
+            assert(body.system.includes('수치를 각각')&&body.system.includes('300원'))
+            const answer=wrongUnit?'300달러':mock.answer+' · 당기손익 −300원'
+            return route.fulfill({json:{result:{...mock,answer}}})
+          }
+          return route.fulfill({json:{result:stage===1?{...mock,answer:'③·④',explanation:mock.answer+'\n'+mock.explanation}:mock}})
         }
         assert(req.method()==='GET')
         if(url.pathname==='/api/paper'){
@@ -147,12 +155,14 @@ async function verify(browser,width) {
     assert.match(await panel.innerText(),/정답\s*②/)
     assert.match(await panel.innerText(),/내 답\s*①/)
     assert.match(await panel.innerText(),/자회사란/)
-    assert.match(await panel.innerText(),/고를 답 · 틀린 설명/)
-    assert.match(await panel.innerText(),/틀린 설명을 골라야 맞아요/)
+    assert.match(await panel.innerText(),/고를 번호 [①②③④] · 내용은 틀림/)
+    assert.match(await panel.innerText(),/틀린 설명을 고르는 문제예요/)
     const initial=panel.locator('.basicLesson')
-    assert.match(await initial.innerText(),/151주/)
+    assert.match(await initial.innerText(),/100주라면 11주도.*최소 16주/)
+    await initial.locator('summary').filter({hasText:'풀이 전체 더 보기'}).click()
+    assert.match(await initial.innerText(),/1,000주라면 150주로는 부족하고 151주/)
     assert.equal(await initial.getAttribute('data-kind'),'individual')
-    await initial.locator('.lessonSummary').evaluate(e=>e.scrollIntoView({block:'center'}))
+    await initial.locator('.sn-correction').first().evaluate(e=>e.scrollIntoView({block:'center'}))
     await p.screenshot({path:'work/basic-first-'+width+'.png'})
     await click('답안·해설 닫기')
     assert.equal(await button(choices,'①').getAttribute('aria-pressed'),'true')
@@ -164,8 +174,13 @@ async function verify(browser,width) {
       const panel=await open(1)
       assert.match(await panel.innerText(),new RegExp('정답\\s*'+answer))
       assert(await panel.getByRole('link',{name:'근거 확인 ↗'}).isVisible())
-      assert.match(await panel.innerText(),/고를 답 · 틀린 설명/)
-      if(no===27) assert.match(await panel.innerText(),/‘금융감독원’으로 쓴 게 틀렸어요.*금융위원회에 내요/)
+      assert.match(await panel.innerText(),/고를 번호 [①②③④] · 내용은 틀림/)
+      if(no===27){
+        const report=await panel.innerText()
+        assert.match(report,/다음 달 말일이라는 기한은 맞아요.*제118조 제2항의 제출처를 금융감독원으로 바꿔서 틀렸어요/)
+        assert.match(report,/법 제118조의 제출처는 금융위원회다.*다음 달 말일까지.*접수는 시행령에 따라 금융감독원장이 맡는다/)
+        assert.match(report,/관련 개정·판례 2건 · 시행 예정 1건/)
+      }
     }
     await click('답안표')
     await p.getByText(/시험 중 답안·해설 확인 4문항/).waitFor()
@@ -195,7 +210,7 @@ async function verify(browser,width) {
       else assert.equal(await button(panel,'AI 해설 만들기').count(),0)
       if(no===37){
         assert.match(body,/확정답안 ① · 개념 연습 · 비채점/)
-        assert.match(body,/확률 합이 1\.1/)
+        assert.match(body,/확률(?: 합이|의 합이) 1\.1/)
       }
       if(no===32){
         for(const n of [35,37]){
@@ -230,7 +245,8 @@ async function verify(browser,width) {
       await jump(n)
       panel=await open(1)
       assert.match(await panel.innerText(),/전항 인정.*채점 제외/)
-      assert.equal(await panel.getByRole('button').count(),0)
+      assert.equal(await button(panel,/AI 해설/).count(),0)
+      assert(await button(panel,'풀이 듣기').isVisible())
     }
     await click('← 시험 선택')
     await first(2020,'보험업법')
@@ -291,6 +307,14 @@ async function verify(browser,width) {
         await fit(panel)
       }
       if(track==='재물')await p.getByText('공통 조건',{exact:true}).waitFor()
+      if(subject==='회계원리'){
+        wrongUnit=true
+        expectedAI={stage:2,subject,year:2026,no:1}
+        await click('AI 해설 만들기',panel)
+        await panel.locator('.aiExtra [role="status"]').filter({hasText:'금액·통화·비율'}).waitFor()
+        assert.equal(await panel.locator('.aiExtra .answerText').count(),0)
+        wrongUnit=false
+      }
       await ai(panel,2,subject,2026)
       assert.equal(await field.inputValue(),marker+track)
       await click('다음 문제 →')

@@ -49,8 +49,9 @@ body {
   --accent: #2f4bff;
   --on-accent: #ffffff;
   --amber: #ffb020;
-  --coral: #ff6b5e;
-  --mint: #0ca678;
+  --coral: #ae342d;
+  --amber-label: #834904;
+  --mint: #03684f;
   --radius: 16px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface2);
@@ -72,7 +73,8 @@ body {
     --accent: #6f8bff;
     --on-accent: #0d1322;
     --amber: #ffb020;
-    --coral: #ff8578;
+    --coral: #ff968b;
+    --amber-label: #ffbf52;
     --mint: #2fd3a3;
   }
 }
@@ -163,7 +165,7 @@ main{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
 .brand{display:flex;align-items:center;flex:1;gap:7px;font-weight:900;letter-spacing:-.055em;font-size:18px}
 .brandSub{color:var(--dim);font-weight:500;font-size:15px}
 .brandIcon{display:grid;place-items:center;border-radius:11px;width:33px;height:33px;background:var(--base);color:white}
-main header button{background:none!important;box-shadow:none!important;padding-inline:6px!important;color:var(--dim)}
+main>header button{background:none!important;box-shadow:none!important;padding-inline:6px!important;color:var(--dim)}
 .switcher{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border:1px solid var(--border);padding:4px;border-radius:16px;margin:10px 0 16px}
 .switcher button{border-radius:12px;font-size:14px;font-weight:750;color:var(--dim);white-space:nowrap}
 .switcher button[aria-pressed=true]{background:var(--base);color:white;box-shadow:0 3px 5px #18233a20}
@@ -271,7 +273,10 @@ main header button{background:none!important;box-shadow:none!important;padding-i
 .guideNav{border-block:1px solid var(--border) 0;padding-block:9px;padding-bottom:calc(9px + env(safe-area-inset-bottom))}
 .guideNav button{flex-shrink:0;padding:0 7px}
 .guideNav button:disabled{opacity:.4}
-.guideNav select{width:65%;text-overflow:ellipsis;padding:8px}
+.guideSelect{min-width:0;position:relative;flex:1}
+.guideSelect>span{background:var(--surface2);color:var(--text);border-radius:12px;border:1px solid var(--border);min-height:44px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
+.guideSelect:focus-within>span{outline:2px solid var(--accent);outline-offset:1px}
+.guideNav select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:8px}
 .guideSub,.storyHead{font-size:14px;color:var(--dim);margin:10px 0;line-height:1.6}
 .guideWord .guideSub{margin:7px 0 0;font-size:12px}
 .storyBox p{line-height:1.8;margin:10px auto}
@@ -336,8 +341,8 @@ button.wordTry{background:#ffe3db;color:#9a361c}
 .writingSheet{display:grid;position:relative;border:1px solid var(--border);border-radius:13px;color:var(--text);background:var(--surface2);min-height:110px;overflow:hidden;min-width:0}
 .writingSheet:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .writingSheet .copyGhost,.writingSheet textarea{grid-area:1/1;display:block;box-sizing:border-box;border:0;margin:0;padding:12px 13px 18px;width:100%;min-width:0;line-height:1.95!important;letter-spacing:0!important;word-spacing:0;word-break:break-all!important;white-space:pre-wrap;overflow-wrap:anywhere;font-size:18px!important;font-weight:500;font-family:inherit;font-kerning:none;font-variant-ligatures:none;tab-size:4;resize:none}
-.writingSheet .copyGhost{pointer-events:none;user-select:none;color:color-mix(in srgb,var(--text) 37%,transparent)}
-.writingSheet.deep .copyGhost{color:color-mix(in srgb,var(--text) 62%,transparent)}
+.writingSheet .copyGhost{pointer-events:none;user-select:none;color:color-mix(in srgb,var(--text) 65%,transparent)}
+.writingSheet.deep .copyGhost{color:color-mix(in srgb,var(--text) 81%,transparent)}
 .copyGhost span{color:transparent}
 .writingSheet textarea{height:100%;overflow:hidden;position:absolute;inset:0;outline:none;background:transparent;color:var(--text);caret-color:var(--accent);scroll-margin-block:100px}
 .inkBtn{background:var(--base);color:#fff;font-weight:750;border-radius:11px;padding:10px 18px!important;font-size:15px}

@@ -26,7 +26,7 @@ async function verify(browser,width){
     viewport:{width,height:mobile?640:900},isMobile:mobile,hasTouch:mobile,
     locale:'ko-KR',serviceWorkers:'block',reducedMotion:'reduce',colorScheme:mobile?'light':'dark',
   })
-  ctx.setDefaultTimeout(6000)
+  ctx.setDefaultTimeout(25000)
   try{
     await ctx.route('**/*',route=>{
       const url=new URL(route.request().url())

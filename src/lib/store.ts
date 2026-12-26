@@ -7,7 +7,7 @@ import {schedule,resetBook} from "./review"
 // 저장소가 아니라 코드에서 읽는다. 기본은 이 기기에 저장한다. 연동 시 허용한 항목만 계정별로 병합한다.
 import { GROUP_DEFS, TERMS } from "./catalog";
 import { EXAM_QUESTIONS, isConceptPractice } from "./questions";
-import {hasUnsupportedClaim, reviewDate, ruleFor} from "./verifiedRules";
+import {studyEdition,breakdownIssue} from "./answerContext";
 import { readStored, writeStored } from "../persist";
 import { examStatic } from "./examStatic";
 import {
@@ -64,7 +64,8 @@ interface BreakdownRow {
 }
 function activeBreakdown(row:BreakdownRow){
   const q=EXAM_QUESTIONS.find(q=>q.id===row.questionId);
-  return q && (row.reviewedAt===reviewDate || !ruleFor({stage:1,year:q.year,subject:q.subject,number:q.no}));
+  // 2.6.0부터 모든 문항에 새 근거가 있다. 이전 생성본과 학습 기록을 삭제하지 않는다.
+  return q && row.reviewedAt===studyEdition;
 }
 interface SecondAttemptRow {
   id: number;
@@ -438,7 +439,8 @@ export function getCachedBreakdown(questionId: string): Breakdown | null {
     // 생성 때와 같은 범위만 검사한다. 원문 중 '현행'이란 단어로 저장된 해설이 사라지지 않게 한다.
     const {parts, choices, ...generated} = parsed.data;
     const aiFields = {...generated, parts:parts.map(p=>p.easy), choices:choices.map(({label,easy,verdict})=>({label,easy,verdict}))};
-    return hasUnsupportedClaim(aiFields) ? null : parsed.data;
+    const q=EXAM_QUESTIONS.find(q=>q.id===questionId)
+    return !q||breakdownIssue({stage:1,year:q.year,subject:q.subject,number:q.no},parsed.data,aiFields)?null:parsed.data;
   } catch {
     return null;
   }
@@ -451,8 +453,8 @@ export function saveBreakdown(
   const rows = load<BreakdownRow[]>(K.examBreakdowns, []);
   const row = rows.find((r) => r.questionId === questionId);
   const resultJson = JSON.stringify(breakdown);
-  if (row) Object.assign(row,{resultJson,reviewedAt:reviewDate});
-  else rows.push({ questionId, resultJson, reviewedAt:reviewDate });
+  if (row) Object.assign(row,{resultJson,reviewedAt:studyEdition});
+  else rows.push({ questionId, resultJson, reviewedAt:studyEdition });
   save(K.examBreakdowns, rows);
   bumpStudyDay();
 }

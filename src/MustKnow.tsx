@@ -18,6 +18,8 @@ import {
 import { eligible, TRACK } from "./course";
 import extraFacts from "./extraFacts.json";
 import {ExamCaution} from "./components/ExamCaution";
+import {FactBridge} from "./learn/FactBridge";
+import {factText} from "./lib/factBlanks";
 
 type Kind = "period" | "money" | "who" | "calc";
 type Status = "know" | "learning" | "unknown" | "unstudied";
@@ -31,6 +33,7 @@ interface Item {
   easy: string; // 쉬운 풀이
   trap: string; // 정답에 덧붙이는 기억할 점
   source: string; // 기출 출처
+  url?: string;
 }
 
 const KINDS: { id: Kind | "all"; label: string }[] = [
@@ -170,8 +173,8 @@ const baseFacts: Item[] = [
     title: "보험업법 제118조에 따르면 연간·월간 보고서는 어디에 언제까지 낼까요?",
     answer: "모두 금융위원회에 제출. 재무제표·사업보고서는 매년 12월 31일 장부 폐쇄일부터 3개월 이내, 업무보고서는 다음 달 말일까지",
     easy: "한 해의 돈과 사업을 정리한 서류는 연말에 장부를 닫고 석 달 안에 내요. 한 달의 일을 담은 서류는 다음 달 말까지 내요.",
-    trap: "4월 업무보고서라면 5월 31일까지 금융위원회에 내요.",
-    source: "보험업법 제118조 · 시행령 제61조 · 제48회 보험업법 23번, 제49회 27번",
+    trap: "4월 업무보고서의 기한은 5월 말일이에요. 법에 적힌 제출처는 금융위원회, 접수를 맡은 사람은 금융감독원장이에요.",
+    source: "보험업법 제118조 · 시행령 제61·100조, 별표 8 제26호 · 제48회 보험업법 23번, 제49회 27번",
   },
   {
     key: "mk-adjuster",
@@ -344,8 +347,8 @@ const baseFacts: Item[] = [
     title: "보험업법상 보험업 허가, 보고서 제출처, 손해사정사 시험과 등록은 어떻게 나뉠까요?",
     answer: "금융위원회는 보험업 허가·손해사정사 등록 기관이자 연간·월간 보고서의 법정 제출처. 금융감독원장은 손해사정사 시험 실시",
     easy: "손해사정사가 되려면 금융감독원장이 실시하는 시험에 합격하고 수습을 거쳐 금융위원회에 등록하는 게 기본이에요.",
-    trap: "재무제표·사업보고서와 매월 업무보고서는 보험업법 제118조에 따라 모두 금융위원회에 내요.",
-    source: "보험업법 제4조·제118조·제186조 · 제48·49회 보험업법",
+    trap: "보험업법 제118조의 제출처를 물으면 금융위원회, 시행령에 따라 접수 업무를 위탁받은 사람을 물으면 금융감독원장이에요.",
+    source: "보험업법 제4조·제118조·제186조 · 시행령 제100조, 별표 8 제26호 · 제48·49회 보험업법",
   },
   {
     key: "mk-approval-types",
@@ -507,7 +510,7 @@ const baseFacts: Item[] = [
     title: "자동차보험에서 부상 1급, 5급, 9급, 12~14급의 위자료는 각각 얼마일까요?",
     answer: "1급 200만 원 · 5급 75만 원 · 9급 25만 원 · 12~14급 15만 원",
     easy: "다쳐서 겪은 고통을 돈으로 보상하는 게 위자료예요. 12급, 13급, 14급은 각각 15만 원이에요.",
-    trap: "향후치료비는 앞으로 들 치료비예요. 상해 1~11급 중 앞으로 치료가 필요하다는 객관적인 근거가 있을 때 인정해요.",
+    trap: "향후치료비는 위자료와 달라요. 2026년 10월 25일 이후 보장이 시작된 계약에서는 상해 1~11급의 장래 치료에 객관적으로 필요한 금액을 봐요.",
     source: "자동차보험 표준약관 별표 1",
   },
   {
@@ -526,7 +529,7 @@ const baseFacts: Item[] = [
     subject: "자동차보험",
     title: "자동차보험에서 사망 위자료와 장례비는 얼마일까요?",
     answer: "사망 위자료는 65세 미만 8천만 원, 65세 이상 5천만 원이에요. 장례비는 500만 원이에요.",
-    easy: "사망 당시 나이로 위자료를 정해요. 사망으로 잃은 수입인 상실수익액은 월 소득에서 생활비 1/3을 빼고 호프만계수를 적용해요.",
+    easy: "사망 당시 나이를 기준으로 본인과 유족의 위자료 총액을 정해요. 사망으로 잃은 수입인 상실수익액은 월 소득에서 생활비 1/3을 빼고 호프만계수를 적용해요.",
     trap: "후유장애 위자료는 따로 계산해요. 노동능력상실률이 50% 이상이면 판정 당시 나이와 가정간호비 대상 여부도 봐요.",
     source: "자동차보험 표준약관 별표 1",
   },
@@ -535,8 +538,8 @@ const baseFacts: Item[] = [
     kind: "calc",
     subject: "자동차보험",
     title: "자동차보험에서 월 호프만계수 합계의 한도는 얼마이고, 몇 살까지 일한다고 볼까요?",
-    answer: "합계 한도는 240이에요. 취업가능연한은 원칙상 65세, 농어업인임을 증명하면 70세예요.",
-    easy: "앞으로 벌 돈을 지금 한꺼번에 받으면 그동안 붙을 이자를 미리 빼요. 이자를 원금에만 붙이면 단리(호프만), 이자에도 붙이면 복리(라이프니츠)예요.",
+    answer: "합계 한도는 240이에요. 통상 65세, 약관상 농어업인임을 증명하면 70세를 봐요. 62세 이상은 별도의 취업가능월수 표도 확인해요.",
+    easy: "앞으로 벌 돈을 지금 한꺼번에 받아서 생기는 이자를 미리 빼요. 호프만은 원금에만 이자가 붙는 단리, 라이프니츠는 이자에도 이자가 붙는 복리로 계산해요.",
     trap: "법원도 호프만식을 쓸 수 있어요. 소득이 없는 기간은 빼고 소득이 생기는 기간의 계수에 한도를 적용해요.",
     source: "자동차보험 표준약관 별표 1 · 대법원 2022다211393",
   },
@@ -546,7 +549,7 @@ const baseFacts: Item[] = [
     subject: "책임·근재",
     title: "산재로 치료받느라 일을 못 했다면 하루 휴업급여는 얼마일까요?",
     answer: "하루 평균임금의 70%가 원칙이에요. 일하지 못한 기간이 3일 이내면 지급하지 않아요.",
-    easy: "예를 들어 치료로 5일간 일을 못 했고 하루 평균임금이 10만 원이라면, 기본식으로 계산한 휴업급여는 하루 7만 원이에요.",
+    easy: "2026년, 다른 특례가 없고 요양으로 5일 내내 일하지 못했어요. 하루 100,000원 × 70% = 70,000원. 저소득 특례 비교선인 66,048원보다 커요. 5일분은 350,000원이에요.",
     trap: "산재보험은 평균임금을 봐요. 자동차보험 휴업손해는 실제로 줄어든 수입의 85%를 계산해요.",
     source: "산업재해보상보험법 제52조",
   },
@@ -577,8 +580,9 @@ const baseFacts: Item[] = [
     title: "재난배상책임보험에서 사람이 숨지면 한 명당 보상 한도는 얼마일까요?",
     answer: "사망자 한 명당 최대 1억 5천만 원",
     easy: "일정한 음식점이나 숙박업소 등은 화재 같은 재난으로 다른 사람이 입은 피해를 보상하려고 이 보험에 꼭 들어야 해요.",
-    trap: "재난배상책임보험, 다중이용업소, 가스, 체육시설의 의무보험은 각각 한도를 확인해요.",
-    source: "재난 및 안전관리 기본법",
+    trap: "재물 피해는 사고 한 건당 최대 10억 원이에요. 사망은 사람마다, 재물은 사고마다 한도를 적용해요.",
+    source: "재난 및 안전관리 기본법 제76조의5 · 시행령 제84조의6 · 자동차손해배상 보장법 시행령 제3조",
+    url: "https://www.mois.go.kr/frt/sub/a06/b11/disasterGuarantee/screen.do",
   },
   {
     key: "mk-s2-janghae180",
@@ -586,9 +590,9 @@ const baseFacts: Item[] = [
     subject: "제3보험",
     title: "후유장해 지급률이 180일 안에 정해지지 않으면 어떻게 판정할까요?",
     answer: "별도 판정 시기가 없으면 180일째 의사의 진단으로 앞으로 고정될 장해 상태를 추정해요.",
-    easy: "지금 아픈 정도만 보는 게 아니에요. 치료 뒤에도 몸에 어떤 불편이 계속 남을지 판단해요.",
+    easy: "상해는 사고가 난 날, 질병은 진단이 확정된 날부터 세요. 치료 뒤에도 어떤 불편이 계속 남을지 판단해요.",
     trap: "장해분류표에서 해당 부위의 판정 시기를 따로 정했다면 그 기준을 먼저 따라요.",
-    source: "질병·상해보험 표준약관 장해분류표",
+    source: "질병·상해보험 표준약관 보험금 지급 세부규정 및 장해분류표",
   },
   {
     key: "mk-s2-silson",
@@ -965,7 +969,7 @@ export function MustKnow({
                 >
                   <button
                     type="button"
-                    aria-label={`${autoItem.title} 답 보기`}
+                    aria-label={`${factText(autoItem.title)} 답 보기`}
                     onClick={() => setAutoFlipped(true)}
                     className="flip-face w-full rounded-[20px] bg-[var(--surface)] p-6 text-left shadow-md"
                     style={{
@@ -981,7 +985,7 @@ export function MustKnow({
                       {autoItem.source}
                     </span>
                     <span className="mt-10 block text-center text-[26px] font-black leading-snug sm:text-3xl">
-                      {autoItem.title}
+                      {factText(autoItem.title)}
                     </span>
                     <span className="mt-8 block text-center text-sm font-bold text-[var(--dim)]">
                       숫자·관계를 떠올려 보세요. 잠시 뒤 답이 나와요.
@@ -992,12 +996,13 @@ export function MustKnow({
                     style={{ borderTop: "8px solid var(--accent)" }}
                   >
                     <p className="text-sm font-bold text-[var(--dim)]">
-                      {autoItem.title}
+                      {factText(autoItem.title)}
                     </p>
                     <p className="mt-3 text-[22px] font-black leading-relaxed text-[var(--accent)]">
-                      <span className="block text-sm">정답</span>{autoItem.answer}
+                      <span className="block text-sm">정답</span>{factText(autoItem.answer)}
                     </p>
-                    <p className="mt-3 leading-relaxed"><strong>쉽게 말하면</strong> {autoItem.easy}</p>
+                    <p className="mt-3 leading-relaxed"><strong>쉽게 말하면</strong> {factText(autoItem.easy)}</p>
+                    <FactBridge key={'diagram-'+autoItem.key} fact={autoItem} onExpand={()=>setPlaying(false)}/>
                     <ExamCaution key={autoItem.key} itemKey={autoItem.key} tip={autoItem.trap} collapsible onExpand={()=>setPlaying(false)}/>
                     <button
                       type="button"
@@ -1022,7 +1027,7 @@ export function MustKnow({
                   type="button"
                   onClick={() => markAuto("know")}
                   className="rounded-2xl py-3.5 font-black text-white"
-                  style={{ background: "var(--mint)" }}
+                  style={{ background: "var(--mint)", color: "var(--on-accent)" }}
                 >
                   외웠어요
                 </button>
@@ -1081,21 +1086,21 @@ export function MustKnow({
                 {status === "learning" && (
                   <span
                     className="ml-auto text-xs font-black"
-                    style={{ color: "var(--amber)" }}
+                    style={{ color: "var(--amber-label)" }}
                   >
                     헷갈려요
                   </span>
                 )}
               </div>
               <h3 className="mt-2.5 text-lg font-black leading-snug">
-                {item.title}
+                {factText(item.title)}
               </h3>
               <button
                 type="button"
                 aria-label={
                   isHidden
-                    ? `${item.title} 답 보기`
-                    : `${item.title} 답`
+                    ? `${factText(item.title)} 답 보기`
+                    : `${factText(item.title)} 답`
                 }
                 onClick={() => hide && toggleReveal(item.key)}
                 className="mt-2 block w-full rounded-xl bg-[var(--surface2)] px-4 py-3 text-left"
@@ -1106,7 +1111,7 @@ export function MustKnow({
                   }`}
                   aria-hidden={isHidden}
                 >
-                  <span className="block text-sm">정답</span>{item.answer}
+                  <span className="block text-sm">정답</span>{factText(item.answer)}
                 </span>
                 {isHidden && (
                   <span className="mt-1 block text-sm font-bold text-[var(--dim)]">
@@ -1116,7 +1121,8 @@ export function MustKnow({
               </button>
               {!isHidden && (
                 <>
-                  <p className="mt-3 leading-relaxed"><strong>쉽게 말하면</strong> {item.easy}</p>
+                  <p className="mt-3 leading-relaxed"><strong>쉽게 말하면</strong> {factText(item.easy)}</p>
+                  <FactBridge fact={item}/>
                   <ExamCaution itemKey={item.key} tip={item.trap} collapsible/>
                 </>
               )}
@@ -1149,7 +1155,7 @@ export function MustKnow({
                   }`}
                   style={
                     status === "know"
-                      ? { background: "var(--mint)" }
+                      ? { background: "var(--mint)", color: "var(--on-accent)" }
                       : undefined
                   }
                 >

@@ -1,0 +1,46 @@
+.sn-sketch{margin:0 auto 15px;text-align:left;max-width:560px;line-height:1.6;overflow-wrap:anywhere;word-break:keep-all;background:var(--surface);color:var(--text)}
+.sn-sketch-intro>b{display:block;padding:0 2px 7px}
+.sn-sketch-sheet{overflow:hidden;border-radius:16px;background:#edf5fa;isolation:isolate}
+.sn-sketch-sheet>svg{width:100%;max-width:100%;height:auto;display:block}
+.sn-sketch-key{display:flex;flex-wrap:wrap;gap:3px 12px;list-style:none;align-items:center;margin:8px 0 0;padding:0}
+.sn-sketch-key>li{min-width:0;display:flex;align-items:baseline;gap:5px;font-weight:700}
+.sn-sketch-key>li>span{display:inline-grid;place-items:center;flex:none;background:#183554;color:#fff;font-size:0.86em;min-width:1.6em;border-radius:50%;font-variant-numeric:tabular-nums}
+.sn-sketch-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+.sn-sketch-back{min-height:44px;min-width:0;background:var(--surface2);border:1px solid var(--border);font-weight:700;line-height:1.48;border-radius:13px;padding:7px 12px;color:var(--text);font-size:inherit;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
+.sn-sketch figcaption{padding:10px 0 5px}
+.sn-sketch figcaption>strong{display:block;color:var(--accent);font-weight:850}
+.sn-sketch figcaption>p{margin:4px 0 7px;font-variant-numeric:tabular-nums}
+.sn-sketch .sn-sketch-back{color:var(--accent);margin-top:4px}
+:root[data-read-size] main .sn-sketch :is(.sn-sketch-tabs button,.sn-sketch-key,.sn-sketch-back){font-size:var(--read-caption);line-height:1.55}
+
+
+.sn-book-sketch{margin:9px 0;font-size:var(--read-body);line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;min-width:0}
+.sn-book-sketch>summary,.sn-day-pay>summary,.sn-book-sketch .sn-source>summary{min-height:44px;cursor:pointer;font-weight:800;color:var(--accent);padding:10px 0;scroll-margin-block:74px 120px}
+.sn-book-sketch[open]{padding-block-end:8px;border-bottom:1px solid var(--border)}
+.sn-book-sketch .sn-sketch-intro>b{display:none}
+.sn-book-sketch .sn-sketch .sn-source a{display:block;padding:8px 0;min-height:44px}
+.sn-sketch-sheet{scroll-margin-block:69px 120px}
+.sn-sketch-sheet[data-focus="1"] [data-pin="1"]>circle:last-of-type,
+.sn-sketch-sheet[data-focus="2"] [data-pin="2"]>circle:last-of-type,
+.sn-sketch-sheet[data-focus="3"] [data-pin="3"]>circle:last-of-type,
+.sn-sketch-sheet[data-focus="4"] [data-pin="4"]>circle:last-of-type,
+.sn-sketch-sheet[data-focus="5"] [data-pin="5"]>circle:last-of-type{fill:#9d2346;stroke:#ffca41;stroke-width:4}
+.sn-sketch-sheet[data-focus] [data-pin]>circle:last-of-type{r:15px}
+.sn-sketch-tools,.sn-pin-options{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-block:9px}
+.sn-sketch :is(.sn-sketch-tools button,.sn-pin-options button,.sn-pin-start,.sn-sketch-tabs button){cursor:pointer;border-radius:13px;min-width:0;max-width:100%;font-size:inherit;line-height:1.55;font-weight:780;word-break:keep-all;overflow-wrap:anywhere;background:var(--surface2);color:var(--accent);min-height:45px;padding:8px 12px;border:1px solid var(--border);text-align:center;scroll-margin-block:69px 120px}
+.sn-sketch .sn-pin-options button{flex:1 1 105px}
+.sn-sketch .sn-sketch-tools button.sn-again,.sn-sketch .sn-sketch-tabs button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.sn-sketch .sn-pin-start{background:var(--tint);margin-top:6px}
+.sn-day-pay{margin-block:7px;font-variant-numeric:tabular-nums}
+.sn-day-pay>p{margin:5px 0}
+.sn-day-pay ol{list-style:decimal;padding-left:1.35em}
+.sn-day-pay li{margin-top:8px}
+.sn-day-pay li::marker{color:var(--accent);font-weight:800}
+.sn-sketch .sn-day-pay .sn-sketch-tabs{margin:6px 0;gap:4px}
+.sn-day-pay .sn-sketch-tabs button{flex:1 1 40px;padding:7px 4px}
+.sn-day-pay .sn-sketch-tabs[aria-label="하루 기준 금액"] button{flex-basis:98px}
+.sn-day-total{display:block;padding:5px 0;color:var(--accent);font-size:1.07em}
+.sn-day-strip{display:flex;gap:4px;align-items:center;justify-content:start;margin:10px 0 0;flex-wrap:wrap}
+.sn-day-strip span{background:var(--accent);color:var(--on-accent);min-width:1.66em;text-align:center;border-radius:8px;font-weight:800;padding:4px 1px}
+.sn-day-strip[data-paid=false] span{background:var(--surface2);color:var(--dim);text-decoration:line-through}
+:root[data-read-size] main .sn-sketch :is(.sn-sketch-tools button,.sn-pin-options button,.sn-pin-start){font-size:var(--read-caption);line-height:1.55}

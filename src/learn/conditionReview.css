@@ -1,0 +1,17 @@
+.sn-front button.sn-missed{
+ width:100%;margin-top:10px;display:flex;align-items:center;gap:9px;
+ border-radius:14px;text-align:start;color:#733208;background:#fff3db;
+ border:1px solid #f1cd88;padding:10px 12px;line-height:1.45;
+ font-size:max(16px,calc(var(--read-body,18px) - 2px));font-weight:800;
+ word-break:keep-all;overflow-wrap:anywhere
+}
+.sn-missed svg{flex-shrink:0}
+.sn-missed b{display:inline-block}
+.sn-missed>span:last-child{margin-left:auto;font-size:1.35em}
+.sn-missed small{display:block;font-size:max(.9em,15px);font-weight:570}
+.sn-return{scroll-margin-block-start:7.3rem;outline:none}
+:root main .sn-return .sn-vis{margin-block:10px}
+:root main .sn-return .sn-vis>:is(.sn-case-round,.sn-play-limit,.sn-ride,.sn-report-test){border-block:0;margin:0;padding-block:0}
+:root main .sn-return .sn-vis>details>summary{padding-top:0}
+:root main .sn-return .sn-vis>details.sn-ride>summary{padding-top:12px}
+:root main .sn-return .sn-vis .sn-signal b{font-size:inherit}

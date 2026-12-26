@@ -170,7 +170,7 @@
     "easy": "화물 1kg마다 2계산단위씩 잡아요. 예를 들어 100kg이면 무게 기준 금액은 200계산단위예요.",
     "trap": "포장이나 선적 단위로 구한 금액과 무게로 구한 금액 중 큰 쪽이 기본 한도예요.",
     "source": "상법 제797조",
-    "url": "https://law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0797&lsiSeq=273629&urlMode=lsScJoRltInfoR",
+    "url": "https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&chrClsCd=010202&efYd=20260910&lsiSeq=273629#J797:0",
     "sentence": "상법 제797조의 해상운송인 책임제한에서 중량 기준은 1kg당 (___)이다.",
     "options": [
       "2계산단위",
@@ -188,7 +188,7 @@
     "easy": "포장 기준은 666.67 × 2로 1,333.34계산단위예요. 무게 기준은 2 × 1,000으로 2,000계산단위예요.",
     "trap": "두 금액을 비교하면 무게로 계산한 2,000계산단위가 더 커요.",
     "source": "상법 제797조",
-    "url": "https://law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0797&lsiSeq=273629&urlMode=lsScJoRltInfoR",
+    "url": "https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&chrClsCd=010202&efYd=20260910&lsiSeq=273629#J797:0",
     "sentence": "상법 제797조상 2포장, 합계 1,000kg인 화물의 기본 책임한도는 예외가 없다면 (___)이다.",
     "options": [
       "666.67계산단위",
@@ -313,8 +313,8 @@
     "answer": "조립보험",
     "easy": "기계 부품을 맞춰 설치한 뒤 시험 삼아 돌리는 일이 시운전이에요. 조립보험은 설치와 계약에서 정한 시운전 중의 사고에 대비해요.",
     "trap": "기계를 넘겨준 뒤 유지보수까지 보장하는지는 특약을 확인해요.",
-    "source": "메리츠화재 조립보험 안내",
-    "url": "https://biz.meritzfire.com/wbiz/html_page/corporation/cca/icca120k_a1.do",
+    "source": "코리안리 · 기술보험 중 조립보험",
+    "url": "https://www.koreanre.co.kr/reinsur/reinsur_01_2.asp",
     "sentence": "기계설비의 설치와 조립, 약정된 시운전 중 우연한 손상을 주된 대상으로 하는 보험은 (___)이다.",
     "options": [
       "조립보험",

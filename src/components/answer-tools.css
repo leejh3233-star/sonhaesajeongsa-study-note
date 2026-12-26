@@ -1,0 +1,37 @@
+.answer-tools{
+ display:flex;gap:6px;position:sticky;top:0;z-index:8;padding:5px 0;
+ background:var(--surface);border-bottom:1px solid var(--border);
+}
+.sn-reader .answer-tools{top:50px}
+:root main .answer-tools>:is(button,select),:root main .answer-sheet header button{
+ appearance:auto;min-width:0;min-height:44px;line-height:1.4;flex:1 1 auto;
+ border-radius:11px;font-size:clamp(14px,calc(var(--read-body,17px) - 1px),17px);font-weight:800;
+ text-align:center;border:1px solid var(--border);margin:0;padding:5px 6px;
+ color:var(--accent);background:var(--surface2);cursor:pointer;word-break:keep-all;
+}
+:root main .answer-tools>select,:root main .sn-reader .answer-tools>select{margin:0;padding:5px 3px;min-height:44px;width:auto;flex:1 1 46%;max-width:49%;text-align-last:center}
+:root main .answer-tools>button{flex-basis:54%;background:var(--tint);border-color:transparent}
+:root main .answer-sheet{
+ width:min(calc(100% - 18px),740px);max-width:100%;max-height:90vh;max-height:90dvh;
+ padding:0;margin:auto;border:1px solid var(--border);border-radius:20px;background:var(--surface);
+ color:var(--text);box-shadow:0 12px 48px #0a1a3548;overflow:auto;overscroll-behavior:contain
+}
+.answer-sheet::backdrop{background:#071328a8}
+.answer-sheet header{position:sticky;top:0;background:var(--surface);z-index:2;padding:8px 12px;border-bottom:1px solid var(--border);
+ display:flex;align-items:center;justify-content:space-between;gap:8px}
+.answer-sheet header b{min-width:0;font-size:clamp(16px,var(--read-body),19px);line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+:root main .answer-sheet header button{flex:0 0 auto;padding-inline:14px}
+.answer-sheet .answer-paper{padding:0 12px 15px}
+:root main .answer-sheet .q-controls button{min-height:44px;min-width:44px}
+:root main .answer-sheet .q-tools button{min-height:44px;padding-inline:8px}
+:root main .answer-sheet .q-tools>div{gap:2px}
+:root main section:has(> .answer-tools) :is(.basicLesson,.sn-path,.sn-change,.sn-changebox summary,.sn-try summary,.sn-draw summary,.sn-lab-load,.sn-editline summary,.sn-demand summary,.sn-origin summary,.sn-unit-words summary,.aiExtra,.sn-calc-track,.sn-figure-result){
+ scroll-margin:74px 0 calc(90px + env(safe-area-inset-bottom))
+}
+:root main .sn-reader section:has(> .answer-tools) :is(.basicLesson,.sn-path,.sn-change,.sn-changebox summary,.sn-try summary,.sn-draw summary,.sn-lab-load,.sn-editline summary,.sn-demand summary,.sn-origin summary,.sn-unit-words summary,.aiExtra,.sn-calc-track,.sn-figure-result){
+ scroll-margin-top:130px
+}
+@media(max-height:525px){.sn-reader .answer-tools,.answer-tools{position:static}}
+@media(max-width:370px){
+ :root main .answer-tools>:is(button,select){font-size:14px;padding-inline:3px}
+}

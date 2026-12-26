@@ -282,9 +282,9 @@ export function PaperLab({ active }: { active: boolean }) {
         <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold">
           <input type="checkbox" className="size-5 shrink-0 accent-[var(--accent)]" checked={examplesOnly}
             onChange={e=>{setExamplesOnly(e.target.checked);setPage(0)}} />
-          앱 예시 답안만 보기 ({withExample.length}문항)
+          대표 예제만 보기 ({withExample.length}문항)
         </label>
-        <div className={dim}>문제를 눌러 직접 풀거나, 답안·해설을 먼저 살펴보세요. 외부 해설은 새 창에서 열려요.</div>
+        <div className={dim}>모든 문항에 학습용 예시 답안과 해설이 있어요. 대표 예제는 먼저 연습할 수 있도록 골라 둔 문제예요. 외부 해설은 새 창에서 열려요.</div>
         <div className="mt-2 divide-y divide-[var(--border)]">
           {pageRows.map(p => (
             <div key={p.id} className="paperEntry">
@@ -302,7 +302,7 @@ export function PaperLab({ active }: { active: boolean }) {
             <button type="button" className="answerLink" aria-label={p.year+"년 "+subject+" "+p.number+"번 답안·해설 보기"}
               onClick={()=>jump(p.id,true)}>
               답안·해설 보기
-              {paperSolutions[p.id] && <span>예시 수록</span>}
+              {paperSolutions[p.id] && <span>대표 예제</span>}
             </button>
             </div>
           ))}

@@ -9,3 +9,4 @@ work/
 docs/LOCAL-REVIEW.md
 *.log
 supabase/.temp/
+*.tsbuildinfo

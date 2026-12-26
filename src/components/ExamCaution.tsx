@@ -1,3 +1,4 @@
+import {factText} from "../lib/factBlanks"
 import {cautionFor} from "../lib/examCautions"
 import "./examCaution.css"
 
@@ -13,12 +14,12 @@ type Props = {
 export function ExamCaution({itemKey,tip,answer,collapsible,onExpand}:Props){
   const contrast=cautionFor(itemKey,answer)
   const note=tip?.trim()&&tip.trim()!==contrast?.right ?
-    <p className="rememberTip"><strong>기억할 점</strong> {tip}</p>:null
+    <p className="rememberTip"><strong>기억할 점</strong> {factText(tip!)}</p>:null
   if(!contrast)return note
   const steps=<>
-    <div className="exampleWrong"><b>✕ 틀린 예시</b><p>“{contrast.wrong}”</p></div>
-    <div className="exampleWhy"><b>왜 틀렸을까요?</b><p>{contrast.why}</p></div>
-    <div className="exampleRight"><b>✓ 맞는 설명</b><p>{contrast.right}</p></div>
+    <div className="exampleWrong"><b>✕ 틀린 예시</b><p>“{factText(contrast.wrong)}”</p></div>
+    <div className="exampleWhy"><b>왜 틀렸을까요?</b><p>{factText(contrast.why)}</p></div>
+    <div className="exampleRight"><b>✓ 맞는 설명</b><p>{factText(contrast.right)}</p></div>
   </>
   const heading="시험에서는 이렇게 바꿔 물을 수 있어요. 주의하세요!"
   return <div className="examCaution" data-caution={itemKey}>

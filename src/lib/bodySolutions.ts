@@ -37,7 +37,7 @@ export const bodySolutions:Record<string,{answer:string,explanation:string,sourc
     url:'https://iscd.org/official-positions-2023/',
   },
   '신체-의학이론-49-8':{
-    answer:'⑴ NYHA 기능분류는 심부전 증상으로 신체활동이 제한되는 정도를 네 등급으로 나눈다.\n⑵ Ⅰ등급은 일상 활동에 제한이 없다. Ⅱ등급은 안정 시 편안하나 일상 활동에서 증상이 나타난다. Ⅲ등급은 안정 시 편안하나 일상보다 적은 활동에서도 증상이 나타난다. Ⅳ등급은 안정 시에도 증상이 있고 신체활동을 하면 더 불편해진다.',
+    answer:'⑴ NYHA 기능분류는 심부전 증상으로 신체활동이 제한되는 정도를 네 등급으로 나눈다.\n⑵ Ⅰ등급은 일상 활동에 제한이 없다.\nⅡ등급은 안정 시 편안하나 일상 활동에서 증상이 나타난다.\nⅢ등급은 안정 시 편안하나 일상보다 적은 활동에서도 증상이 나타난다.\nⅣ등급은 안정 시에도 증상이 있고 신체활동을 하면 더 불편해진다.',
     explanation:'피로, 두근거림, 호흡곤란이 어느 정도의 활동에서 시작되는지 비교한다. Ⅱ등급과 Ⅲ등급 모두 가만히 있으면 편안하다. 평소 수준의 활동에서 증상이 생기면 Ⅱ등급, 그보다 가벼운 활동에서도 생기면 Ⅲ등급이다.',
     source:'미국심장협회(AHA) · 심부전의 NYHA 기능분류',
     url:'https://www.heart.org/en/health-topics/heart-failure/what-is-heart-failure/classes-of-heart-failure',

@@ -3,6 +3,7 @@ import {getActiveKey, isFileMode, OFFLINE_AI_MESSAGE} from "../lib/ai";
 import {explainPdfPage} from "../lib/aiStudy";
 import {materialTerms,studyContext} from "../lib/studyContext";
 import {pageExam} from "../lib/materialExam";
+import {PdfAnswers} from "./PdfAnswers";
 import {readMaterialPhoto} from "../lib/materialOcr";
 import {openMaterialPdf,splitMaterialText} from "../lib/materialReader";
 import {AnswerText} from "./AnswerText";
@@ -67,7 +68,8 @@ export function PdfStudy({subject}: {subject: string}) {
   const [results, setResults] = useState<Record<number, Solution>>({});
   const locked = reading || running;
   const provider = getActiveKey()?.provider;
-  const exam = page ? pageExam(book.current?.sheetId,page.number) : undefined;
+  const sheetId = book.current?.sheetId;
+  const exam = useMemo(()=>page ? pageExam(sheetId,page.number) : undefined,[sheetId,page?.number]);
   const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= pages;
   const from = Number(start), to = Number(end);
   const total = valid(from) && valid(to) && from <= to ? to - from + 1 : 0;
@@ -206,10 +208,7 @@ export function PdfStudy({subject}: {subject: string}) {
       </div>
     </>}
     {page && <>
-      {exam&&<details className="rounded-xl bg-[var(--surface2)] p-3">
-        <summary className="cursor-pointer font-bold text-[var(--accent)]">{exam.label} · 기본 해설 보기</summary>
-        <AnswerText text={exam.body}/>
-      </details>}
+      {exam&&<PdfAnswers key={exam.label} exam={exam}/>}
       <Preview key={page.number} page={page} subject={subject}/>
       {(!page.text.trim()||scan.current)&&<button type="button" className={button} disabled={locked&&!scan.current}
         onClick={()=>scan.current?scan.current.abort():void recognize()}>{scan.current?"읽기 중지":"스캔 글자·용어 찾기 · 기기에서 처리"}</button>}

@@ -1,0 +1,61 @@
+/* 이론서 목차와 기출 비교. 가로 폭이 좁으면 선택지와 이동 버튼을 세로로 둔다. */
+:root main .sn-reader :is(.sn-twin-link,.sn-map-link){
+ display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-block:10px;
+ padding:13px 15px;border:1px solid var(--sn-tone);border-radius:15px;background:var(--sn-cloud);color:var(--sn-base)
+}
+:root main .sn-reader :is(.sn-twin-link,.sn-map-link) :is(small,b){display:block}
+.sn-reader :is(.sn-twin-link,.sn-map-link) span{min-width:0;flex:1}
+.sn-reader :is(.sn-twin-link,.sn-map-link) i{font-size:20px;font-style:normal}
+.sn-reader :is(.sn-twin-link,.sn-map-link) small{font-size:max(14px,.82em);font-weight:620;margin-block:2px}
+.sn-reader :is(.sn-map-link,.sn-twin-link) b{font-weight:840;font-size:max(16px,1em)}
+.sn-ch-count{margin-block:3px}
+.sn-ch-map .sn-rank{display:inline-grid;place-items:center;background:var(--sn-base);color:#fff;padding:2px 7px;margin-right:3px;min-width:23px;border-radius:7px}
+.sn-freq{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;align-items:end;height:25px}
+.sn-freq i{height:6px;border-radius:4px 4px 1px 1px;background:var(--border)}
+.sn-freq i[data-in="true"]{height:22px;background:var(--accent)}
+.sn-freq i:nth-child(n+9)[data-in="true"]{background:var(--sn-sea)}
+.sn-ch-key,.sn-ch-nav{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.sn-ch-key{font-size:14px;color:var(--dim);font-weight:630;margin-top:4px}
+.sn-ch-key span:nth-child(2){color:var(--sn-sea)}
+.sn-ch-nav{justify-content:flex-start;column-gap:18px}
+.sn-ch-more{border-top:1px solid var(--border)}
+.sn-twin-at,.sn-twin-answer{scroll-margin-top:76px;outline:none}
+:root main .sn-reader .sn-twin-at{color:var(--accent);margin-block:14px 4px;font-size:max(15px,.95em)}
+.sn-twin-prompt{font-size:calc(var(--read-body) + 1px);font-weight:700}
+.sn-twin-choices{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-block:14px}
+:root main .sn-reader .sn-twin-choices button[data-side]{
+ display:flex;align-items:center;text-align:left;gap:11px;border-radius:16px;border:1px solid var(--border);
+ background:var(--sn-cloud);color:var(--sn-base);padding:14px;font-size:var(--read-body)
+}
+.sn-twin-choices button[data-side] b{min-width:0;flex:1}
+.sn-twin-choices button[data-side] i{font-style:normal;font-weight:850;padding:1px 10px;border-radius:10px;background:var(--sn-base);color:#fff}
+.sn-twin-answer,.sn-twin-review{margin-block:13px}
+.sn-twin-answer>div,.sn-twin-answer .sn-twin-no,.sn-twin-review{padding:13px 15px;border-radius:14px}
+.sn-twin-no{background:var(--surface2);color:var(--sn-red)}
+.sn-twin-no del,.sn-twin-line :is(span,strong),.sn-twin-ok :is(small,strong){display:block}
+.sn-twin-ok small{font-size:max(15px,.88em);font-weight:740}
+.sn-twin-answer p,.sn-twin-review p{margin-block:5px 10px}
+.sn-twin-ok{border:2px solid var(--sn-sea)}
+.sn-twin-ok strong,.sn-twin-line strong{font-size:calc(var(--read-body) + 1px);color:var(--sn-sea);margin-block:5px}
+.sn-twin-review{background:var(--surface2)}
+.sn-twin-review>div:not(.sn-meta){margin-top:10px}
+.sn-twin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:8px;margin-bottom:12px}
+.sn-twin-line{background:var(--surface);border:1px solid var(--border);padding:11px 12px 7px;border-radius:11px}
+.sn-twin-line span{font-weight:770}
+.sn-twin-source[open],.sn-wrong-cue[open]{padding-bottom:14px}
+.sn-twin-source b{font-weight:800}
+.sn-twin-review .sn-twin-links{margin-bottom:18px}
+.sn-twin-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+.sn-ch-map .sn-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root main .sn-ch-map .sn-filters button{letter-spacing:-.035em}
+.sn-ch-map .sn-filters+.sn-small{margin-top:10px}
+.sn-ch-map .sn-filters [aria-pressed=true]::before{content:"✓ ";font-weight:900}
+@media(max-width:405px){
+ .sn-ch-map .sn-filters{grid-template-columns:1fr 1fr}
+ .sn-ch-map .sn-filters button:first-child{grid-column:1/-1}
+}
+@media (max-width:370px){
+ .sn-map-link .sn-icon{display:none}
+ .sn-ch-key{font-size:13px}
+ .sn-twin .sn-actions>button{flex-basis:100%}
+}

@@ -17,10 +17,25 @@ import {paperArchives,paperSources} from "../src/paperSources"
 import cases from "../src/cases.json"
 import extra from "../src/extraFacts.json"
 import {EXAM_QUESTIONS, isConceptPractice, isAllAccepted} from "../src/lib/questions"
-const counts: Record<string, number[]>={공통:[248,42,0,0,39],신체:[176,16,372,48,15],재물:[30,18,400,36,18],차량:[20,12,182,24,12]}
+const counts: Record<string, number[]>={공통:[248,42,0,0,48],신체:[176,16,372,48,17],재물:[30,18,400,36,18],차량:[20,12,182,24,12]}
 const which=process.argv[2]
 if(!which){
  await import("./check-lessons")
+ await import("./check-numbers")
+ await import("./check-benefits")
+ await import("./check-strategy")
+ await import("./check-learn")
+ await import("./check-law")
+ await import("./check-answer-context")
+ await import("./check-math")
+ await import("./check-pocket")
+ await import("./check-course")
+ await import("./check-demands")
+ await import("./check-answer-parts")
+ await import("./check-twins")
+ await import("./check-risk")
+ await import("./check-figures")
+ await import("./check-labs")
  const unique=(a:string[])=>assert.equal(new Set(a).size,a.length)
  assert.equal(papers.length,954);unique(papers.map(p=>p.id));unique(first.map(p=>p.url))
  assert.equal(first.length,39);assert.equal(cases.length,31);assert.equal(laws.length,62)
@@ -94,22 +109,23 @@ if(!which){
  unique(urls)
  assert.equal(urls.length,1292)
  assert.equal(createHash("sha256").update(JSON.stringify(references)).digest("hex"),"a9605c213cf496c330c2b7285d04447e0442dfc46a63a943f3509278e7c863ef")
- assert.equal(reviewed,13)
+ assert(reviewed>=311, "2차 대조 자료 누락")
  const reviewedFirst=EXAM_QUESTIONS.filter(q=>ruleFor({stage:1,year:q.year,subject:q.subject,number:q.no}))
- assert.equal(reviewedFirst.length,5)
+ assert(reviewedFirst.length>=20, "앱 수록 1차 대조 자료 누락")
  const visit={stage:2,year:2026,subject:'제3보험',number:6} as const
  assert(!holdReason(visit,{answer:visitAnswer}))
  assert.equal(holdReason(visit,{answer:visitAnswer,explanation:"총 157,000원"}),calculationError)
  assert.equal(holdReason(visit,{answer:visitAnswer.replace('64,000원','60,000원')}),calculationError)
  assert.equal(statusFor(ruleFor({stage:1,subject:"보험업법",year:2025,number:14})!),"시행 예정")
- assert(!ruleFor({stage:2,subject:"제3보험",year:2026,number:5}))
+ assert(ruleFor({stage:2,subject:"제3보험",year:2026,number:5})?.change.includes("2024다289680"))
+ assert(!ruleFor({stage:2,subject:"제3보험",year:2027,number:99}))
  assert(hasUnsupportedClaim({answer:"최신 개정에 대한 검증 완료"}))
  assert(!hasUnsupportedClaim({answer:"기출 지문의 조건에 따라 계산합니다."}))
  assert.deepEqual(referenceLinks("재물-해상보험-40-3").map(l=>l.number),[26,27,28,29,30])
  const pay4=80000-Math.max(80000*.2,10000)+2*(50000-Math.max(50000*.3,30000))
  const pay5=80000-Math.max(80000*.2,80000*.4,10000)+50000-Math.max(50000*.5,50000)
  for(const amount of [pay4,pay5,pay4+pay5])assert(paperSolutions["신체-제3보험-49-6"].answer.includes(amount.toLocaleString("en-US")+"원"))
- console.log("2차 대문항",papers.length,"· 해설 링크",urls.length,"· 앱 수록 예시",Object.keys(paperSolutions).length,"· 시점 검토",reviewed)
+ console.log("2차 대문항",papers.length,"· 해설 링크",urls.length,"· 기존 보충 예시",Object.keys(paperSolutions).length,"· 종전 시점 대조 규칙 적용",reviewed)
  const byKey = new Map(Object.entries(regions))
  const layout = [...first.map(p=>({ ...p, stage:1 })),...papers.filter(p=>p.number===1).map(p=>({
    ...p,stage:2,count:papers.filter(q=>q.url===p.url).length
@@ -175,8 +191,18 @@ if(!which){
  Object.assign(globalThis,{location:{hash:'#'+which,protocol:'file:'},window:{addEventListener(){}},document:{documentElement:{dataset:{}}},localStorage:{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>store.set(k,v)}})
  const {TRACK,eligible,SUBJECTS}=await import('../src/course')
  const {ALL_TERMS,TERMS,NEW_CARDS}=await import('../src/lib/catalog')
+ await import('./check-word-steps')
  const {MUST_KNOW_ITEMS}=await import('../src/MustKnow')
  const {NUMBER_BLANKS}=await import('../src/BlankQuiz')
+ const {allBlanks,factText,blankId,findBlank}=await import('../src/lib/factBlanks')
+ const {cardRows,sourceRows,whyPicked}=await import('../src/learn/factGuide')
+ const {units,courseContents}=await import('../src/learn/library')
+ const {validFactRound,newFactRound,pickBlank,nextBlank,wrongBlanks,orderedBlank}=await import('../src/lib/factRound')
+ assert.equal(allBlanks.length,95)
+ assert.equal(new Set(allBlanks.map(blankId)).size,95)
+ assert.equal(allBlanks.flatMap(b=>Object.keys(cardRows(b.itemKey,b.answer)[0].why)).length,285)
+ assert.deepEqual(['1억5천만원','7만2천원','5천억 원','10000000원','1조원','8,000만원','1,000억원'].map(factText),
+  ['1억 5,000만 원','72,000원','5,000억 원','10,000,000원','1조 원','8,000만 원','1,000억 원'])
  const {cautionFor,cautions}=await import('../src/lib/examCautions')
  const {choiceGuide}=await import('../src/components/ChoiceGuide')
  assert.equal(Object.keys(cautions).length,88)
@@ -188,6 +214,7 @@ if(!which){
  assert.equal(choiceGuide("틀린 것은 모두 몇 개인가?")?.label,"틀린 설명의 개수")
  assert.equal(choiceGuide("아닌 것은? 옳은 것은?"),undefined)
  for (const f of MUST_KNOW_ITEMS){
+   assert(NUMBER_BLANKS.some(b=>b.itemKey===f.key),f.key+' 빈칸 누락')
    const c=cautionFor(f.key)
    assert(c&&c.wrong.trim()&&c.why.trim()&&c.right.trim(),f.key)
    assert.notEqual(c.wrong,c.right)
@@ -207,6 +234,42 @@ if(!which){
  for(const f of MUST_KNOW_ITEMS)assert(eligible(f.subject)||f.subject==='2차 공통'&&TRACK==='신체')
  for(const b of NUMBER_BLANKS){
   const c=cautionFor(b.itemKey,b.answer)
+  const f=MUST_KNOW_ITEMS.find(f=>f.key===b.itemKey)!
+  assert.equal(findBlank(b.itemKey,b.answer),b)
+  const [g,...others]=cardRows(b.itemKey,b.answer)
+  assert.equal(others.length,0)
+  assert(g.id==='test'?b.itemKey==='mk-s2-exam':units[g.id]&&courseContents[TRACK].includes(g.id[0]),blankId(b))
+  assert.equal(g.labels.length,3)
+  assert.equal(g.symbols.length,3)
+  for(const sym of g.symbols)assert(/^(bank|doc|coin|home|flame|clock|bill|shield|warn|people|person|search|cart|chart|balance|med|tools|box|stamp|car|ship|bell)$/.test(sym))
+  assert(g.labels.every(l=>l.trim()&&l.length<=36))
+  assert.deepEqual(Object.keys(g.why).sort(),b.options.filter(o=>o!==b.answer).sort(),blankId(b))
+  assert.equal(new Set(Object.values(g.why)).size,3)
+  assert(sourceRows(f,b.answer).length>0)
+  for(const [title,url] of sourceRows(f,b.answer))assert(title&&new URL(url).protocol==='https:')
+  assert.equal(new Set(b.options.map(factText)).size,4)
+  for(const opt of b.options){
+   const why=whyPicked(b.itemKey,b.answer,opt)
+   if(opt===b.answer)assert.equal(why,'')
+   else {assert(why.length>=15);assert.doesNotMatch(why,/공식 정답|초등학생|이렇게 바꿔 내요|확인용|NaN|undefined|[0-9]{4,}원/)}
+  }
+  const ok=new Set([b.itemKey])
+  const round=newFactRound([b],a=>[...a].reverse())
+  assert(validFactRound(round,ok))
+  assert(!validFactRound({...round,items:[{...round.items[0],order:"0001"}]},ok))
+  assert(!validFactRound({...round,picks:[4]},ok))
+  assert(!validFactRound({...round,at:1},ok))
+  assert(!validFactRound({...round,items:[...round.items,...round.items]},ok))
+  for(let i=0;i<4;i++){
+    const selected=pickBlank(round,i)
+    assert(validFactRound(selected,ok))
+    assert.equal(pickBlank(selected,(i+1)%4),selected)
+    const done=nextBlank(selected)
+    assert(validFactRound(done,ok))
+    assert.equal(orderedBlank(done.items[0]).options[i],b.options[3-i])
+    assert.equal(wrongBlanks(done).length,b.answer===b.options[3-i]?0:1)
+    assert.equal(nextBlank(done),done)
+  }
   assert(c&&c.wrong!==c.right&&c.why.trim(),b.itemKey)
   assert(normalizeAnswer(c.right).includes(normalizeAnswer(b.answer)),b.itemKey+" 정정 문장에 빈칸 답이 없어요 · "+b.answer)
   assert.equal(b.sentence.split("___").length,2,b.itemKey)
@@ -234,6 +297,18 @@ if(!which){
   for(const item of writing)assert(item.prompt&&item.parts.length>=2&&item.parts.every(p=>p.length===4&&p.every(s=>s.trim())))
   for(const [id,answer] of Object.entries({"49-보험업법-14":1,"49-보험업법-27":3,"49-보험업법-32":2,"49-보험계약법-40":3,"49-손해사정이론-35":3,"49-손해사정이론-37":3}))assert.deepEqual(EXAM_QUESTIONS.find(q=>q.id===id)?.answers,[answer],id)
   assert.deepEqual(EXAM_QUESTIONS.find(q=>isAllAccepted(q.id))?.answers,[1,2,3,4])
+  const {readPassage}=await import('../src/lib/plain')
+  const has=(s:string,term:string)=>[...readPassage(s).keys()].some(t=>t.term.startsWith(term))
+  for(const [phrase,term]of [
+    ['진단서 발급일과 사고의 경위','다만'],['사고의 경위','고의'],['통증이 심해지는 때','해지'],
+    ['볼트로 부품을 체결해요','체결'],['엔진의 최고 연소온도','최고'],['자산의 금액을 조정해요','조정'],
+    ['개인보험에서 보험료가 얼마인가요?','인가'],['매출채권의 손실을 추정해요','추정'],
+    ['자기부담금을 공제한 뒤의 금액','공제']
+  ])assert(!has(phrase,term),phrase+' → '+term)
+  for(const [phrase,term]of [
+    ['제655조 단서의 예외','다만'],['보험계약을 해지할 때','해지'],['보험계약 체결','체결'],
+    ['보험료 납입 최고 기간','최고'],['보험 과실과 분쟁 조정','분쟁조정'],['법원의 조정 절차','조정'],['공제조합과 보험회사','공제']
+  ])assert(has(phrase,term),phrase+' → '+term)
   const found=Array.from(dictionary(TERMS)('화재보험의 피보험자').keys(),t=>t.term)
   assert(found.includes('피보험자')&&found.includes('화재보험')&&!found.includes('보험자')&&!found.includes('재보험'))
  }

@@ -11,6 +11,7 @@ import {essayRule,reviewError} from './lib/verifiedRules'
 import {isBoolean, isFiniteNumber, isOneOf, isString, isStringArray, usePersistentState} from './persist'
 
 import writing from './writing.json'
+import {EssayCoach} from './learn/EssayCoach'
 import {PracticeTopics, showEssay, type PracticeTopic} from './components/PracticeTopics'
 
 type Props = {terms:readonly {subject:string;status:string}[]; onNotice:(s:string)=>void; active?:boolean; onSubjectCards:(subject:string)=>void}
@@ -319,6 +320,7 @@ function Essay({subject,topic,id,onNotice}:Notebook&Props) {
   }
   return <div className="space-y-3">
     <p className={subpanel+' font-bold'}>{prompt}</p>
+    <EssayCoach subject={subject} title={title} draft={draft}/>
     <div className="flex flex-wrap gap-2">
       <button className={button()} type="button" aria-expanded={reveal} onClick={()=>setReveal(!reveal)}>{reveal?'목차 가리기':'핵심 목차 보기'}</button>
       <button className={button()} type="button" disabled={!!draft.trim()}

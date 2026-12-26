@@ -1,0 +1,45 @@
+/* 문제에서 고른 보기와 시험에서 달라질 수 있는 문장을 구별한다. */
+.sn-why-choice{border-inline-start:4px solid var(--amber-label);padding:11px 13px;background:color-mix(in srgb,var(--amber) 11%,var(--surface));border-radius:4px 14px 14px 4px;margin:.75em 0;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.sn-why-choice>strong{display:block;color:var(--amber-label);font-weight:850}
+.sn-why-choice p{margin-top:4px}
+:root main .sn-fact-bridge{font-size:var(--read-body);line-height:1.65;text-align:left;border-block-start:1px solid var(--border);margin:.75em 0 .25em}
+.sn-fact-bridge>summary::marker{color:var(--accent)}
+.sn-fact-bridge .sn-fact-flow{padding-block:5px 9px}
+.sn-fact-bridge .sn-fact-flow+.sn-fact-flow{border-top:1px dashed var(--border);padding-top:13px}
+.sn-fact-bridge .sn-fact-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-block:9px 7px}
+.sn-fact-bridge .sn-fact-tools .sn-narration{margin:0}
+.sn-fact-bridge .sn-cover,.sn-fact-deeper{text-align:left;font-weight:780;color:var(--accent);font-size:1em;line-height:1.55;padding:7px 0}
+.sn-fact-bridge .sn-cover{border-radius:12px;background:var(--surface2);padding:9px 12px}
+.sn-fact-bridge .sn-cover[aria-pressed=true]{color:var(--on-accent);background:var(--accent)}
+.sn-fact-bridge .sn-fact-deeper{width:100%;text-decoration:underline;text-underline-offset:.22em}
+.sn-fact-bridge .sn-source{margin-top:2px}
+.sn-fact-bridge .sn-source a{min-height:44px}
+.sn-fact-bridge .sn-ribbon .sn-cell b{line-height:1.5;font-variant-numeric:tabular-nums}
+.sn-fact-bridge .sn-ribbon .sn-cell:last-child{background:var(--tint);color:var(--accent)}
+.sn-fact-bridge .sn-ribbon .sn-icon{flex:none}
+@container (max-width:420px){
+ :root main .sn-fact-bridge .sn-ribbon{grid-template-columns:minmax(0,1fr)}
+ :root main .sn-fact-bridge .sn-ribbon .sn-cell{display:flex;flex-direction:row;justify-content:flex-start;gap:10px;padding:9px 12px;text-align:left}
+ :root main .sn-fact-bridge .sn-ribbon .sn-cell:not(:last-child)::after{display:grid!important;left:18px;right:auto;top:auto;bottom:-13px;transform:rotate(90deg);width:15px;height:15px}
+}
+
+.sn-game-row{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;color:var(--accent);padding:12px 15px;background:var(--surface);width:100%;margin-top:12px;border-radius:17px;font-weight:800;min-height:52px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.sn-game-row.sn-no-clock{color:var(--text);border:1px solid var(--border);background:linear-gradient(114deg,var(--surface) 50%,var(--tint))}
+.sn-no-clock svg{color:var(--accent);flex:none}
+.sn-game-row small{display:block;color:var(--dim);font-size:.9em;font-weight:610}
+.sn-no-clock b{font-size:1.09em;font-weight:825}
+.sn-no-clock span[aria-hidden]{font-size:1.6em;color:var(--accent)}
+.sn-untimed :is(h3,button,p,.answerReview){max-width:100%;overflow-wrap:anywhere;word-break:keep-all}
+.sn-untimed .row{flex-wrap:wrap;gap:5px}
+.sn-untimed .answerReview{line-height:1.65}
+
+
+:root[data-read-size] main .sn-fact-bridge :is(summary,.sn-cover,.sn-fact-deeper,.sn-source a,.sn-ribbon .sn-cell b){font-size:var(--read-caption);line-height:1.55}
+@container (min-width:421px){
+ :root main .sn-fact-bridge .sn-ribbon>.sn-cell:not(:last-child){padding-inline:9px 24px}
+ :root main .sn-fact-bridge .sn-ribbon>.sn-cell:not(:last-child)::after{right:3px;left:auto;bottom:auto;top:50%;transform:translateY(-50%);font-size:20px}
+}
+.sn-untimed .answerReview,section[aria-label="빈칸 퀴즈"] .answerReview{scroll-margin-block:clamp(64px,14vh,140px) 135px}
+.sn-untimed :is(a,button,summary),section[aria-label="빈칸 퀴즈"] :is(a,button,summary){scroll-margin-bottom:140px}
+:root main .round.sn-untimed>.launch:last-child{position:static}
+:root main .sn-game-header{flex-wrap:wrap}

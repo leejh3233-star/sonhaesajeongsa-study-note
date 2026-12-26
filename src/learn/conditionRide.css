@@ -1,0 +1,20 @@
+.sn-vis details.sn-ride{margin-block:18px 7px;border:1px solid var(--border);border-radius:16px;background:var(--surface);line-height:var(--read-line,1.65);word-break:keep-all;overflow-wrap:anywhere}
+.sn-ride>summary{padding:13px 11px;color:var(--accent);font-weight:800;cursor:pointer;min-height:46px}
+.sn-ride>summary small{display:block;padding-inline-start:1em;font-size:max(.87em,15px);color:var(--dim);font-variant-numeric:tabular-nums}
+.sn-ride-panel{padding:0 clamp(6px,2vw,16px) 12px}
+.sn-ride-card,.sn-ride-reply{scroll-margin-block:130px 104px;outline:none}
+.sn-ride-card{border-radius:15px;margin-bottom:11px;color:#122e4c;background:#eef5ff;border:1px solid #bdd4f7;overflow:clip}
+.sn-ride-top{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;background:#1c3d64;color:#fff;padding:8px 12px;font-size:max(.85em,15px);font-weight:750}
+.sn-ride-card strong{display:block;text-align:center;padding:6px 7px 12px;font-size:1.05em}
+:root main .sn-ride-card p{border-top:2px dashed #98b3cf;background:#fff;margin:0;padding:12px;color:#122e4c;line-height:inherit}
+:root main .sn-ride .sn-switch button:not([aria-pressed=true]){background:var(--surface)}
+.sn-ride-reply [data-correct]{padding:12px;border-radius:14px;background:#c6f3e5;color:#094c40;line-height:inherit}
+.sn-ride-reply [data-correct=false]{background:#ffebe2;color:#77270f}
+:root main .sn-ride-reply p{margin:6px 0 0;line-height:inherit;color:inherit}
+.sn-ride .sn-narration{margin-block:10px}
+.sn-ride-nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
+:root main .sn-ride-nav button,:root main .sn-ride button.sn-ride-retry{min-height:46px;border-radius:13px;padding:9px 5px;font:inherit;font-weight:750;line-height:1.4;color:var(--accent);background:var(--surface);border:1px solid var(--border);word-break:keep-all;overflow-wrap:anywhere}
+:root main .sn-ride button.sn-ride-retry{width:100%;margin-top:9px}
+:root main .sn-ride-nav button:last-child{color:#fff;background:#4644ad;border-color:#4644ad}
+.sn-ride-nav button:disabled{opacity:.55}
+.sn-ride .sn-source a{display:block;min-height:44px;padding-block:8px;overflow-wrap:anywhere}

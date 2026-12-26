@@ -113,6 +113,7 @@ function groupLabel(name:string) {
   if(name===custom)return '내 용어'
   if(name===aiHistoryKey)return 'AI 풀이 글'
   if(name===time)return '학습 시간'
+  if(name.startsWith('book:'))return '이론서 진도와 연습'
   if(name==='review'||name.endsWith(':review'))return '복습'
   if(name.startsWith('first:')||name.startsWith('papers:')||name==='store:exam-attempts')return '기출 응답'
   if(name.startsWith('store:'))return '학습 진도'

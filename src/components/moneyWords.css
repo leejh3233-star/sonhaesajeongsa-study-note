@@ -1,0 +1,14 @@
+:root main span.sn-sum{
+ display:inline-block;
+ max-inline-size:100%;
+ vertical-align:baseline;
+ text-align:inherit;
+ word-break:keep-all;
+ overflow-wrap:anywhere;
+ font:inherit;
+ line-height:inherit;
+ font-variant-numeric:tabular-nums;
+ color:inherit;
+ padding:0;
+ background:none;
+}

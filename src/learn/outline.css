@@ -1,0 +1,77 @@
+.sn-road{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:5px;margin:14px 0}
+:root main .sn-road>button{padding:9px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:14px}
+:root main .sn-road>button[aria-pressed="true"]{background:var(--sn-cloud);border-color:#6078cd;color:#123572}
+.sn-road>button i{font-style:normal;background:var(--border);font-weight:770;font-size:15px;line-height:1.6;border-radius:40px;padding:0 10px}
+.sn-road>button[aria-pressed="true"] i{background:#2944aa;color:white}
+.sn-road>button b{font-size:max(15px,.88em);line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+.sn-bridge{grid-column:1/-1;padding:11px 13px 9px;background:var(--surface2);border-radius:14px}
+:root main .sn-bridge p{font-size:max(16px,.9em);font-weight:610;line-height:1.65;margin:0 0 9px}
+:root main .sn-course-next{width:100%;padding:10px 12px;background:var(--surface);border:1px solid var(--border);color:var(--accent);text-align:left;border-radius:12px;overflow-wrap:anywhere}
+.sn-course-next span,.sn-course-next b{display:block;line-height:1.55}
+.sn-course-next span{font-size:max(15px,.86em);color:var(--dim)}
+.sn-course-next b{font-size:var(--read-body);font-weight:800}
+:root main .sn-reader .sn-volume-title{display:flex;align-items:center;gap:9px;color:var(--text);font-size:max(17px,1em);margin:18px 0 0}
+.sn-volume-title i{font-size:15px;color:var(--accent);background:var(--tint);padding:3px 9px;border-radius:8px;font-style:normal;white-space:nowrap}
+.sn-lesson .sn-path .sn-meta{display:none}
+.sn-unit-case .sn-memory p{white-space:pre-line}
+.sn-unit-case .sn-memory p+p{padding-top:8px;margin-top:10px;border-top:1px solid var(--border);font-weight:500}
+.sn-lesson .sn-mark-talk button[aria-pressed=true]{outline:2px solid var(--text);outline-offset:1px}
+.sn-unit-case .sn-hook{margin-bottom:13px}
+.sn-unit-case .sn-change,.sn-lesson .sn-primary{margin-top:12px}
+.sn-retry-memory{background:var(--surface2);border-radius:14px;padding:14px}
+:root main .sn-lesson .sn-why p,:root main .sn-lesson .sn-right p,:root main .sn-lesson .sn-retry p{white-space:pre-line}
+:root main .sn-road>button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:355px){
+ .sn-road{grid-template-columns:1fr}
+ :root main .sn-road>button,:root main .sn-reader .sn-lesson .sn-mark-talk button{flex-direction:row;justify-content:flex-start;padding:10px;gap:9px;text-align:left}
+ .sn-lesson .sn-mark-talk button{flex-basis:100%;display:flex;align-items:center;min-height:48px}
+}
+:root[data-read-size="2"] main .sn-road{grid-template-columns:1fr}
+:root[data-read-size="2"] main .sn-road>button{flex-direction:row;gap:10px;padding:10px;text-align:left;justify-content:flex-start}
+:root[data-read-size="2"] main .sn-road>button i{white-space:nowrap}
+
+
+/* 단원을 몇 개씩 묶어 과목 안의 위치를 보여 준다. */
+.sn-road{scroll-margin-top:80px}
+.sn-road>button small{margin-top:auto;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+.sn-volume-top{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin:12px 0}
+:root main .sn-reader .sn-volume-top h4{margin:0}
+.sn-book-section{border-bottom:1px solid var(--border)}
+:root main .sn-reader button.sn-chapter-toggle{display:flex;width:100%;align-items:center;margin:5px 0;padding:14px 10px;gap:12px;border-radius:16px;scroll-margin-top:80px;text-align:left;color:var(--text);line-height:1.45}
+.sn-chapter-toggle>span{flex:1;min-width:0}
+:root main .sn-reader button.sn-chapter-toggle[aria-expanded=true]{background:var(--sn-cloud);color:var(--sn-base);box-shadow:inset 4px 0 var(--sn-base)}
+.sn-chapter-toggle>i{font-size:22px;color:inherit;font-style:normal;font-weight:900}
+.sn-chapter-toggle b{display:block;font-size:var(--read-body);margin-block:6px;letter-spacing:-.025em;overflow-wrap:anywhere}
+.sn-chapter-toggle small{display:block;font-size:max(15px,.82em);font-weight:650}
+.sn-chapter-meter{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.sn-chapter-meter>span{display:flex;overflow:hidden;gap:2px;flex:1 1 70px;max-width:144px}
+.sn-chapter-meter i{height:6px;flex:1;background:currentColor;opacity:.16;border-radius:3px}
+.sn-chapter-meter i.on{opacity:1}
+.sn-book-section>div:not([hidden]){margin:0 6px 12px}
+.sn-volume-pager{margin:12px 0}
+.sn-trail{margin:3px 0 11px;border-radius:12px;background:var(--surface2);padding:0 10px;min-width:0}
+:root main .sn-reader .sn-trail summary{font-size:max(15px,.84em);font-weight:650;padding:8px 0;cursor:pointer;color:var(--text);line-height:1.45;display:list-item;list-style-position:inside}
+.sn-trail-steps{display:flex;gap:3px;align-items:center;margin:7px 0 2px}
+.sn-trail-steps i{font-style:normal;font-size:14px;display:grid;place-items:center;max-width:42px;flex:1 1 0;height:25px;border:1px solid var(--border);background:var(--surface);color:var(--dim);border-radius:6px}
+.sn-trail-steps i.pass{background:#cff9ed;color:#065549}
+.sn-trail-steps i[aria-current]{background:var(--sn-base);color:white;border-color:var(--sn-base);font-weight:850}
+:root main .sn-trail .sn-entry[aria-current]{opacity:1;color:var(--accent)}
+.sn-trail[open]{padding-bottom:5px}
+@media(max-width:380px){
+ .sn-road>button small{margin:0 0 0 auto;white-space:nowrap}
+ .sn-road>button i{white-space:nowrap}
+ .sn-trail{padding:0 6px}
+ .sn-trail-steps{gap:2px}
+ .sn-book-section>div:not([hidden]){margin-inline:0}
+}
+:root[data-read-size="2"] main .sn-road>button small{margin:0 0 0 auto;white-space:nowrap}
+
+.sn-finished-progress{padding:9px 0;color:var(--text);font-size:max(.91em,15px)}
+.sn-finished-progress progress{display:block;accent-color:var(--accent);width:100%;margin:7px 0;height:10px}
+.sn-readback-top{padding:11px 15px 6px;border-radius:16px;margin-bottom:12px;background:var(--surface);border:1px solid var(--border)}
+.sn-readback-top b{display:block;font-size:var(--read-body);margin:4px 0 5px}
+.sn-readback-top summary{font-weight:730;color:var(--accent);font-size:max(.9em,15px)}
+.sn-reader .sn-trail .sn-recap-start span,.sn-reader .sn-book-section .sn-recap-start span{font-size:max(.88em,15px)}
+.sn-reader .sn-subjects>button:last-child:nth-child(odd){grid-column:1 / -1}
+.sn-reader .sn-front .sn-small{max-width:62%}
+.sn-book-section .sn-entry em,.sn-trail .sn-entry em{flex-shrink:0}

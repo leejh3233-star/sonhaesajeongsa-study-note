@@ -1,17 +1,22 @@
-import { useId, useRef, useState, useEffect } from "react";
+import {DemandCheck} from '../learn/DemandCheck'
+import {AnswerTools} from './AnswerTools'
+import {useAnswerPanel} from "../learn/nav";
+import { useId, useRef, useEffect } from "react";
 import { paperSolutions, relatedExamples, writingSteps } from "../lib/paperExamples";
 import { PaperExplanation } from "./PaperExplanation";
 import { referenceLinks, referenceWarnings } from "../lib/secondReferences";
+import { StudyFlow, MorePractice } from "../learn/StudyFlow";
 import { SecondLesson } from "./BasicLesson";
+import {ReadButton} from '../learn/Voice'
 import { AnswerText } from "./AnswerText";
 import "./answer.css";
 
-type Paper = {id:string; subject:string; year:number; number:number; topic:string; group:string; skill:string};
+type Paper = {url:string;id:string; subject:string; year:number; number:number; points:number; topic:string; group:string; skill:string};
 const subhead = "font-black text-[var(--accent)]";
 const muted = "text-sm text-[var(--dim)]";
 
-export function SecondAnswer({paper, initiallyOpen=false}: {paper:Paper; initiallyOpen?:boolean}) {
-  const [open,setOpen] = useState(initiallyOpen);
+export function SecondAnswer({paper, initiallyOpen=false,readerPage}: {paper:Paper; initiallyOpen?:boolean;readerPage?:string}) {
+  const [open,setOpen] = useAnswerPanel(readerPage,initiallyOpen);
   const ref = useRef<HTMLDivElement>(null);
   const panelId = useId();
   useEffect(()=>{
@@ -22,6 +27,7 @@ export function SecondAnswer({paper, initiallyOpen=false}: {paper:Paper; initial
   const solution = paperSolutions[paper.id];
   const examples = open ? relatedExamples(paper) : [];
   const links = referenceLinks(paper.id);
+  const checkCard=<DemandCheck key={paper.id} id={paper.id} points={paper.points}/>
   return <div ref={ref} className="answerPanel mt-3 min-w-0 [overflow-wrap:anywhere]">
     <button type="button" aria-expanded={open} aria-controls={open?panelId:undefined}
       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[var(--tint)] px-3 py-2 font-black text-[var(--accent)]"
@@ -29,20 +35,30 @@ export function SecondAnswer({paper, initiallyOpen=false}: {paper:Paper; initial
       {open ? "답안·해설 닫기" : "답안·해설 보기"}
       <span aria-hidden="true">{open ? "▲" : "▼"}</span>
     </button>
+    {!open&&checkCard}
     {open && <section id={panelId} aria-label="2차 답안·해설" className="mt-2 space-y-4 rounded-xl border border-[var(--border)] p-3">
+      <AnswerTools id={paper.id} stage={2} year={paper.year} subject={paper.subject} number={paper.number} url={paper.url} ai/>
       <div>
         <div className={muted}>{paper.year}년 · {paper.subject} {paper.number}번 · {paper.skill}</div>
         <h4 className="mt-1 font-black">{paper.topic}</h4>
       </div>
+      {checkCard}
       {!solution && <SecondLesson paper={paper}/>}
       {solution && <div className="space-y-2 basicLesson" aria-label="기본 해설" data-kind="example">
         <div className="lessonLabel">기본 해설 · 키 없이 보기</div>
-        <h4 className={subhead}>학습용 예시 답안</h4>
-        <div className="rounded-xl bg-[var(--tint)] p-3"><AnswerText text={solution.answer}/></div>
-        <h4 className={subhead}>해설</h4>
-        <AnswerText text={solution.explanation}/>
+        <ReadButton title="예시 답안과 해설 듣기" text={['학습용 예시 답안입니다.',solution.answer,solution.explanation].join('\n')}/>
+        <div className="lessonSummary">
+          <h4>학습용 예시 답안</h4>
+          <AnswerText text={solution.answer}/>
+        </div>
+        <div className="lessonBlock">
+          <h5>근거와 적용</h5>
+          <AnswerText text={solution.explanation}/>
+        </div>
+        <StudyFlow id={paper.id}/>
         <a className="inline-block py-1 text-sm font-bold text-[var(--accent)] underline underline-offset-4"
           href={solution.url} target="_blank" rel="noopener noreferrer">근거 · {solution.source} ↗</a>
+        <MorePractice id={paper.id} stage={2}/>
         <div className={muted}>기출 원문과 참고 자료를 대조해 만든 연습용 풀이예요. 공식 답안과 채점 기준은 제공하지 않아요.</div>
       </div>}
       <div className="space-y-2">

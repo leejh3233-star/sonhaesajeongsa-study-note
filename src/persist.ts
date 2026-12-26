@@ -61,8 +61,10 @@ export function readStored<T>(
 
 export function writeStored(key: string, value: unknown): void {
   try {
-    window.localStorage.setItem(storageKey(key), JSON.stringify(value));
-    if(/^(store:(progress|study-days|custom-terms|exam-attempts)|first:answers:|papers:.*:answer:|second:draft|writing:|practical:|review$|game:best)/.test(key))
+    const full=storageKey(key),raw=JSON.stringify(value)
+    if(window.localStorage.getItem(full)===raw)return
+    window.localStorage.setItem(full,raw)
+    if(/^(store:(progress|study-days|custom-terms|exam-attempts)|book:(?:last$|pocket$|again$|(?:pick|step|recall|route|recap|twin|demand|condition):[^:]+$)|first:answers:|papers:.*:(?:answer:|review$)|second:draft|writing:|practical:|review$|game:best)/.test(key))
       window.dispatchEvent(new Event('study-record-change'));
   } catch {
     window.dispatchEvent(new Event("study-storage-full"));

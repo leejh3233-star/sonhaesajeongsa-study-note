@@ -1,3 +1,4 @@
+import {conditionId,conditionUnit,validConditions} from '../learn/conditionMarks'
 import {useRef, useState} from 'react'
 import {z} from 'zod'
 import {timeRows} from '../lib/studyTime'
@@ -7,6 +8,11 @@ import papers from '../papers.json'
 import firstIndex from '../firstIndex.json'
 import {ALL_TERMS} from '../lib/catalog'
 import {EXAM_QUESTIONS} from '../lib/questions'
+import {position,validRecap,chapterAt} from '../learn/outline'
+import {isRun,runKey} from '../learn/pocketData'
+import {validPair,type TwinRun} from '../learn/twins'
+import {validMarks} from '../learn/demands'
+import {courseContents,unitIds} from '../learn/library'
 
 // AI 관련 자료는 저장된 풀이 글에 한정한다. 입력, 원본, 첨삭, 설정은 읽지 않는다.
 const limit=12*1024*1024
@@ -33,6 +39,11 @@ const attempts=z.array(z.strictObject({
   questionId:z.string().refine(q=>examIds.has(q)),picked:id.max(4),correct:count.max(1),attempts:id
 })).max(examIds.size).refine(rows=>unique(rows,r=>r.questionId))
 const firstSheets=new Set(firstIndex.map(p=>'first:answers:'+p.year+':'+p.subject))
+const firstIds=new Set(firstIndex.flatMap(p=>Array.from({length:p.count},(_,n)=>[p.round,p.subject,n+1].join('-'))))
+const chapterIds=new Map(tracks.map(track=>[track,new Set(courseContents[track].flatMap(unitIds))]))
+const recall=z.strictObject({
+  round:id,order:z.boolean(),flip:z.boolean(),choices:z.array(z.union([z.literal(0),z.literal(1)])).max(2)
+}).nullable()
 const firstAttempts=z.array(z.strictObject({
   questionId:z.string().regex(/^(?:[1-9]|[1-3][0-9]|40)$/),picked:id.max(4)
 })).max(40).refine(rows=>unique(rows,r=>r.questionId))
@@ -59,7 +70,43 @@ function schema(track:Track,key:string):z.ZodType|undefined{
     case 'review':return review
     case 'second:draft':return track==='신체'?text(60000):undefined
   }
+  if(track==='신체'&&key==='second:essay-topic')return z.string().regex(/^(med|liab|auto|third)-t(0[1-9]|1[0-2])$/)
+  if(track==='신체'&&/^second:draft:(med|liab|auto|third)-t(0[1-9]|1[0-2])$/.test(key))return text(60000)
   if(track==='공통'&&firstSheets.has(key))return firstAttempts
+  // 이론서 학습 내용만 이동한다. 현재 화면·검색·공식 계산 입력과 임시 UI는 기기별로 둔다.
+  if(key.startsWith('book:')){
+    const chapters=chapterIds.get(track)!
+    const paperSet=track==='공통'?firstIds:undefined
+    if(/^book:route:[A-Z]$/.test(key)&&courseContents[track].includes(key.slice(-1)))return z.string().refine(v=>!!position(v,track,key.slice(-1)))
+    if(key.startsWith('book:twin:')){
+      const first=key.slice('book:twin:'.length)
+      if(chapters.has(first)&&chapterAt[first]?.ids[0]===first)return z.unknown().refine(validPair).nullable()
+      return
+    }
+    if(key.startsWith('book:recap:')){
+      const first=key.slice('book:recap:'.length)
+      if(chapters.has(first)&&chapterAt[first]?.ids[0]===first)return z.unknown().refine(v=>validRecap(first,track,v)).nullable()
+      return
+    }
+    if(key===runKey)return z.unknown().refine(v=>isRun(v,track)).nullable()
+    if(key==='book:last')return z.string().refine(unit=>chapters.has(unit))
+    if(key==='book:again')return z.array(z.string().max(120)).max(paperSet?.size??papers.length)
+      .refine(rows=>unique(rows,p=>p)&&rows.every(p=>paperSet?paperSet.has(p):paperIds.get(p)===track))
+    if(key.startsWith('book:condition:')){
+      const unit=key.slice('book:condition:'.length)
+      if(conditionId(unit)&&chapters.has(conditionUnit(unit)))return z.string().max(48).refine(v=>validConditions(unit,v))
+      return
+    }
+    if(key.startsWith('book:demand:')){
+      const paper=key.slice('book:demand:'.length)
+      if(paperIds.get(paper)===track)return z.string().max(48).refine(v=>validMarks(paper,v))
+      return
+    }
+    if(key.startsWith('book:pick:')&&paperSet?.has(key.slice('book:pick:'.length)))return count.max(4)
+    if(key.startsWith('book:step:')&&chapters.has(key.slice('book:step:'.length)))return count.max(2)
+    if(key.startsWith('book:recall:')&&chapters.has(key.slice('book:recall:'.length)))return recall
+    return
+  }
   if(best.test(key))return count
   const scope='papers:'+track+':'
   if(key===scope+'review')return marked.refine(rows=>rows.every(p=>paperIds.get(p)===track))
@@ -92,6 +139,8 @@ function collect(snapshot?:Map<string,string>):Backup{
     if(raw===null)continue
     const value=check(model,parse(raw))
     snapshot?.set(full,raw)
+    if(key.startsWith('book:recall:')&&!(value as z.infer<typeof recall>)?.choices.length)continue
+    if(key.startsWith('book:twin:')&&!(value as TwinRun|null)?.picks.length)continue
     if(value&&(!(typeof value==='object')||Object.keys(value).length))records.push([track,key,value])
   }
   return check(envelope,{app:'sonhae-study',version:1,savedAt:new Date().toISOString(),records})
@@ -175,7 +224,9 @@ function prepare(input:unknown){
         }
         if(change)add(name,book)
       }else if(data){
-        if(prev)stat.skipped++
+        const unanswered=name.startsWith('book:recall:')&&!(prev as z.infer<typeof recall>)?.choices.length
+          ||name.startsWith('book:twin:')&&!(prev as TwinRun|null)?.picks.length
+        if(prev&&!unanswered)stat.skipped++
         else {add(name,data);stat.added++}
       }
     }
@@ -261,7 +312,7 @@ export function StudyBackup(){
   return <details className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--text)]">
     <summary className="cursor-pointer text-base font-black">학습 기록 백업 · 복원</summary>
     <div className="mt-3 space-y-3 text-sm leading-relaxed">
-      <p>이 브라우저에 저장한 네 과정의 학습 시간, 진도, 복습일, 내 용어, 기출 응답, 작성한 답안과 따라쓰기, AI 풀이 글, 게임 최고 기록을 JSON 파일로 옮겨요.</p>
+      <p>이 브라우저에 저장한 네 과정의 학습 시간, 이론서 진도와 연습 기록, 복습일, 내 용어, 기출 응답, 작성한 답안과 따라쓰기, AI 풀이 글, 게임 최고 기록을 JSON 파일로 옮겨요.</p>
       <p className="text-[var(--dim)]">API 키, 사진·PDF 원본과 파일명, AI에 입력한 원문, 첨삭 내역과 임시 화면은 제외해요. 백업 파일은 암호화되지 않으니 공유하지 말고 직접 만든 파일만 여세요.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={action} disabled={busy} onClick={download}>기록 내보내기</button>

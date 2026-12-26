@@ -25,7 +25,7 @@ async function verify(browser,width) {
       if(url.pathname==='/api/ai'){
         assert.equal(req.method(),'POST')
         const {system,prompt}=req.postDataJSON()
-        for(const word of ['띄어쓰기','2026-05-06','2026-12-12','152,000원'])assert(system.includes(word),word)
+        for(const word of ['띄어쓰기','2026-05-06','2026-12-26','152,000원'])assert(system.includes(word),word)
         assert(prompt.includes('제3보험 6번')&&!req.postData().includes('초안 비공개'))
         const answer=['최신 개정으로 검증 완료',mock.replace('48,000','44,000'),mock][n++]
         assert(answer)
@@ -89,9 +89,9 @@ async function verify(browser,width) {
     await button(ai,'AI 해설 다시 만들기').waitFor()
     assert.equal(await draft.inputValue(),'초안 비공개')
     await button(p,'← 기출 목록').click()
-    await p.getByLabel(/앱 예시 답안만 보기/).check()
+    await p.getByLabel(/대표 예제만 보기/).check()
     assert.equal(await p.locator('.answerLink').count(),await p.locator('.answerLink span').count())
-    await p.getByLabel(/앱 예시 답안만 보기/).uncheck()
+    await p.getByLabel(/대표 예제만 보기/).uncheck()
     await p.goto('about:blank')
     await load('차량')
     for(const [year,subject,id] of [[2016,'대물·차량','2543'],[2018,'구조·정비','2612']]){
@@ -132,9 +132,9 @@ async function verify(browser,width) {
             b.click()
             await wait()
             const box=document.querySelector('section[aria-label="2차 답안·해설"]')
-            if(!box?.textContent.includes(q.topic)||!box.textContent.includes('답안 작성 순서')||tag!==box.textContent.includes('학습용 예시 답안'))throw Error('답안 '+q.id)
+            if(!box?.textContent.includes(q.topic)||!box.textContent.includes('답안 작성 순서')||!box.textContent.includes('학습용 예시 답안')||!box.textContent.includes('첨삭 예시'))throw Error('답안 '+q.id)
             const basic=box.querySelector('[aria-label="기본 해설"]')
-            if(!basic||basic.textContent.length<65||basic.scrollWidth>basic.clientWidth+2)throw Error('기본 해설 '+q.id)
+            if(!basic||basic.dataset.kind!==(tag?'example':'individual')||basic.textContent.length<65||basic.scrollWidth>basic.clientWidth+2)throw Error('기본 해설 '+q.id)
             const actual=Array.from(box.querySelectorAll('.sourceLinks a')).map(a=>a.href)
             const expected=refs[q.id].map(no=>'https://gichulkok.com/sonhae-sajeongsa-2cha-'+slug+'/'+q.round+'/'+no)
             if(actual.join()!==expected.join()||box.scrollWidth>box.clientWidth+2)throw Error('해설 '+q.id)
@@ -150,7 +150,7 @@ async function verify(browser,width) {
     }
     assert.deepEqual([count,links,examples,n],[954,1292,32,3])
     assert.deepEqual(failures,[])
-    console.log('PASS 전체 954문항 버튼 열기·닫기, 1292개 링크, 예시 32개, 자동 호출 없음')
+    console.log('PASS 전체 954문항 버튼 열기·닫기, 1292개 링크, 예시 답안·교정 954개, 대표 예제 32개, 자동 호출 없음')
   }catch(e){
     console.error(failures.slice(0,2))
     await p.screenshot({path:'work/failed-review-'+width+'.png'})

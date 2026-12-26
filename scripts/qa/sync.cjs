@@ -114,10 +114,40 @@ async function device(browser,name,width){
     localStorage.setItem('sonhae-study:v2:공통:store:passages',JSON.stringify([{text:photoCanary}]))
     localStorage.setItem(historyKey,JSON.stringify([note]))
     localStorage.setItem(mobile?draft:progress,JSON.stringify(mobile?draftText:progressRows))
+    const book='sonhae-study:v2:공통:book:'
+    if(mobile){
+      localStorage.setItem(book+'pick:40-보험업법-10','3')
+      localStorage.setItem('sonhae-study:v2:신체:book:twin:M3',JSON.stringify({seed:3,turn:1,picks:[1]}))
+      localStorage.setItem('sonhae-study:v2:재물:book:twin:S5',JSON.stringify({seed:4,turn:0,picks:[]}))
+      localStorage.setItem('sonhae-study:v2:신체:book:demand:신체-의학이론-49-5','"102"')
+      localStorage.setItem(book+'condition:B8','"210"')
+      localStorage.setItem('sonhae-study:v2:신체:book:condition:W5c','"02"')
+      localStorage.setItem('sonhae-study:v2:재물:book:condition:S39','"2"')
+      localStorage.setItem(book+'again','["40-보험업법-10"]')
+      localStorage.setItem('sonhae-study:v2:신체:second:draft:med-t01','"관절 범위"')
+    }else{
+      localStorage.setItem(book+'recap:B10',JSON.stringify({keys:['B10','B11','B12','B1','B13','B14','B15','B16'],marks:['learning','know'],revealed:true}))
+      localStorage.setItem('sonhae-study:v2:차량:book:demand:차량-구조·정비-38-4','"2121"')
+      localStorage.setItem('sonhae-study:v2:차량:book:condition:V6','"122100000"')
+      localStorage.setItem(book+'route:R','"recap:R1"')
+      localStorage.setItem(book+'twin:B94',JSON.stringify({seed:4,turn:1,picks:[0,1]}))
+      localStorage.setItem('sonhae-study:v2:차량:book:route:E','"twin:E22"')
+      localStorage.setItem(book+'last','"B2"')
+      localStorage.setItem(book+'route:B','"drill:B2"')
+      localStorage.setItem(book+'route:C','"paper:39-보험계약법-12"')
+      localStorage.setItem(book+'pocket',JSON.stringify({keys:['IB1','IC2','R5'],marks:['learning'],revealed:true}))
+      const due={last:20000,due:20001,lapses:0,step:0}
+      localStorage.setItem('sonhae-study:v2:공통:review',JSON.stringify({'mk-say-IB1':due,'mk-lesson-B-48-5':due,'mk-twin-B94':{...due,step:1}}))
+      localStorage.setItem(book+'step:B2','2')
+      localStorage.setItem(book+'recall:B2',JSON.stringify({round:2,order:false,flip:true,choices:[0,1]}))
+      localStorage.setItem(book+'recall:B1','null')
+      localStorage.setItem(book+'again','["37-보험업법-1"]')
+      localStorage.setItem(book+'converter',JSON.stringify(photoCanary))
+    }
     if(mobile)localStorage.setItem('sonhae-study:reading:v1',JSON.stringify({size:2,gap:2}))
   },{apiCanary:apiCanary+name,photoCanary,mobile,progress,draft,progressRows,draftText,historyKey,note:mobile?phoneNote:pcNote})
   const p=await ctx.newPage()
-  p.setDefaultTimeout(7000)
+  p.setDefaultTimeout(15000)
   p.on('pageerror',e=>failures.push(name+' '+e.message))
   p.on('dialog',d=>d.accept())
   await p.goto(home+'/#'+encodeURIComponent('공통'))
@@ -262,12 +292,43 @@ async function refuseDamagedRecord(p){
   const count=updates()
   const wrong=JSON.parse(current.body)
   const unsafeNote=JSON.parse(current.body)
+  const badAnswer=JSON.parse(current.body),badUnit=JSON.parse(current.body),unknown=JSON.parse(current.body)
+  const badPocket=JSON.parse(current.body),badRoad=JSON.parse(current.body)
+  const mixed=JSON.parse(current.body),extra=JSON.parse(current.body)
+  const over=JSON.parse(current.body),misplaced=JSON.parse(current.body),invalidMark=JSON.parse(current.body)
+  const invalidPairs=[
+   ['차량','book:condition:V4','1200000'],
+   ['신체','book:condition:V4','12100000'],
+   ['공통','book:condition:B8','1122'],
+   ['공통','book:condition:B4','100'],
+   ['재물','book:condition:W5c','02'],
+   ['신체','book:condition:W5c','110'],
+   ['신체','book:condition:W5','02'],
+   ['공통','book:condition:B8','AB0'],
+   ['신체','book:twin:B94',{seed:1,turn:1,picks:[1]}],
+   ['공통','book:twin:B11',{seed:7,turn:0,picks:[1]}],
+   ['공통','book:twin:C4',{seed:8,turn:1,picks:[1]}],
+   ['공통','book:twin:C4',{seed:2,turn:1,picks:[]}],
+   ['공통','book:twin:C4',{seed:1,turn:1,picks:[0,2]}],
+   ['신체','book:twin:D10',{seed:4,turn:0,picks:[1],source:'추가 항목'}]
+  ].map(item=>{const pair=JSON.parse(current.body);pair.records.push(item);return pair})
+  over.records.push(['신체','book:demand:신체-의학이론-49-2','101'])
+  misplaced.records.push(['재물','book:demand:신체-의학이론-49-1','12'])
+  invalidMark.records.push(['신체','book:demand:신체-의학이론-49-1','A2'])
+  mixed.records.push(['신체','book:recap:M3',{keys:['M3','M21'],marks:[],revealed:false}])
+  extra.records.push(['신체','book:recap:M3',{keys:['M3'],marks:[],revealed:false,source:'추가 항목'}])
+  badPocket.records.push(['신체','book:pocket',{keys:['IB1'],marks:[],revealed:false}])
+  badRoad.records.push(['재물','book:route:F','paper:49-보험업법-1'])
+  badAnswer.records.push(['공통','book:pick:39-보험계약법-12',5])
+  badUnit.records.push(['신체','book:recall:B9',{round:1,order:true,flip:true,choices:[0]}])
+  unknown.records.push(['공통','book:pick:37-보험업법-51',2])
   unsafeNote.records.find(([,name])=>name===historyName)[2][0].original='허용하지 않는 입력 원문'
   // 유효한 약술 변경분 뒤에 허용하지 않은 키가 있어도 전체를 적용하지 않는다.
   wrong.records.find(([track,name])=>track==='신체'&&name==='second:draft')[2]='적용되면 안 되는 답안'
   wrong.records.push(['공통','ai-settings','허용 목록 밖의 값'])
   for(const fake of [{...current,revision:current.revision+1,body:JSON.stringify(wrong)},
     {...current,revision:current.revision+1,body:JSON.stringify(unsafeNote)},
+    ...[badAnswer,badUnit,badPocket,badRoad,unknown,mixed,extra,over,misplaced,invalidMark,...invalidPairs].map(body=>({...current,revision:current.revision+1,body:JSON.stringify(body)})),
     {...current,revision:current.revision-1}]){
     row=fake
     await sync(p)
@@ -322,6 +383,21 @@ async function run(){
       assert.deepEqual(data[0],progressRows)
       assert.equal(data[1],draftText)
       assert.equal(data[2].keys.gemini,apiCanary+name)
+      const checks=await p.evaluate(()=>['신체:book:demand:신체-의학이론-49-5','차량:book:demand:차량-구조·정비-38-4'].map(k=>JSON.parse(localStorage.getItem('sonhae-study:v2:'+k))))
+      assert.deepEqual(checks,['102','2121'])
+      const comparisons=await p.evaluate(()=>['공통:book:condition:B8','차량:book:condition:V6','신체:book:condition:W5c','재물:book:condition:S39'].map(k=>JSON.parse(localStorage.getItem('sonhae-study:v2:'+k))))
+      assert.deepEqual(comparisons,['210','122100000','02','2'])
+      const pairs=await p.evaluate(()=>['신체:book:twin:M3','공통:book:twin:B94','차량:book:route:E'].map(k=>JSON.parse(localStorage.getItem('sonhae-study:v2:'+k))))
+      assert.deepEqual(pairs,[{seed:3,turn:1,picks:[1]},{seed:4,turn:1,picks:[0,1]},'twin:E22'])
+      assert(!row.body.includes('book:twin:S5'))
+      const book=await p.evaluate(()=>['last','step:B2','recall:B2','pick:40-보험업법-10','again','route:B','route:C','pocket','route:R','recap:B10'].map(k=>JSON.parse(localStorage.getItem('sonhae-study:v2:공통:book:'+k))))
+      assert.deepEqual(book.slice(0,4),['B2',2,{round:2,order:false,flip:true,choices:[0,1]},3])
+      assert.deepEqual(book.slice(5),['drill:B2','paper:39-보험계약법-12',{keys:['IB1','IC2','R5'],marks:['learning'],revealed:true},'recap:R1',{keys:['B10','B11','B12','B1','B13','B14','B15','B16'],marks:['learning','know'],revealed:true}])
+      const review=await p.evaluate(()=>JSON.parse(localStorage.getItem('sonhae-study:v2:공통:review')))
+      assert.deepEqual(review['mk-twin-B94'],{last:20000,due:20001,lapses:0,step:1})
+      for(const id of ['mk-say-IB1','mk-lesson-B-48-5'])assert.deepEqual(review[id],{last:20000,due:20001,lapses:0,step:0})
+      assert.deepEqual(book[4].sort(),['37-보험업법-1','40-보험업법-10'])
+      assert.equal(await p.evaluate(()=>localStorage.getItem('sonhae-study:v2:신체:second:draft:med-t01')),'"관절 범위"')
     }
     await checkReload(pc)
     await checkReload(phone)

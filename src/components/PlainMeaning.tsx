@@ -1,3 +1,5 @@
+import {TermBridge} from '../learn/TermBridge'
+import {ReadButton} from '../learn/Voice'
 import {Trace} from './Trace'
 import {useState, useSyncExternalStore} from 'react'
 import {details} from '../lib/catalog'
@@ -28,7 +30,7 @@ const translations: [string,string][]=[
  ['원상회복','예전 상태로 되돌리는 것'],['도달','상대에게 닿는 것'],['초과','기준보다 커야 해요. 10 초과라면 10은 빠져요.'],
  ['미만','기준보다 작아야 해요. 10 미만이라면 10은 빠져요.'],['기산','기간을 세기 시작하는 것'],['소멸','없어짐'],['배상','손해를 물어 주는 것']
 ]
-function Pair({entry,mode}:{entry:Word;mode:Mask}){
+function Pair({entry,mode,picked}:{entry:Word;mode:Mask;picked?:string|null}){
  const [tracing,toggle]=useState(false)
  const [shown,reveal]=useState(false)
  const [hint,showHint]=useState(false)
@@ -56,7 +58,9 @@ function Pair({entry,mode}:{entry:Word;mode:Mask}){
    </div>
    {hiding&&!hint?<button type="button" className="hintPair" onClick={()=>showHint(true)}>생활 예시로 힌트 보기</button>:<div className="plainScene"><b>생활 예시</b> {scene(entry)}</div>}
    {!hiding&&<>
+     {first[entry.key]&&<ReadButton title="두 표현 듣기" text={[entry.term,'쉬운 말. '+simple,'시험 표현. '+exam,'생활 예시. '+scene(entry)].join('\n')}/>}
      {!!cues.length&&<div className="pairCues">{cues.map(([w,d])=><div key={w}><b>{w}</b> → {d}</div>)}</div>}
+     <TermBridge id={entry.key} picked={picked}/>
      {shown&&<button type="button" className="hintPair" onClick={()=>{reveal(false);showHint(false)}}>다시 가리기</button>}
      <details className="deeper" onToggle={e=>toggle(e.currentTarget.open)}><summary>시험 문장 따라 쓰기</summary>{tracing&&<Trace id={"word:"+entry.key} target={exam} term/>}</details>
      <details className="deeper">
@@ -69,12 +73,12 @@ function Pair({entry,mode}:{entry:Word;mode:Mask}){
    </>}
  </div>
 }
-export function PlainMeaning({term}:{term:Word}){
+export function PlainMeaning({term,picked}:{term:Word;picked?:string|null}){
  const mode=useSyncExternalStore(subscribe,()=>mask)
  const entry=byId.get(term.key)
  if(!entry||!first[term.key])return <div className="plainMeaning">
    <p>{term.easy}</p>{term.example&&<div className="plainScene"><b>예시</b> {term.example}</div>}
    {term.memory&&<div className="plainMemory"><strong>외울 말</strong> · {term.memory}</div>}
  </div>
- return <Pair key={entry.key+mode} entry={entry} mode={mode}/>
+ return <Pair key={entry.key+mode} entry={entry} mode={mode} picked={picked}/>
 }

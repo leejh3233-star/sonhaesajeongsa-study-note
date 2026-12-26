@@ -37,7 +37,7 @@ const pdfMiddleware: Connect.NextHandleFunction = (req,res,next) => {
   next();
 };
 
-export default defineConfig({
+export default defineConfig(({mode})=>({
   plugins: [react(), tailwindcss(), {
     name:"exam-pdf",
     configureServer(server){server.middlewares.use(pdfMiddleware)},
@@ -45,16 +45,37 @@ export default defineConfig({
   }, {
     name:"precache-study-assets",apply:"build",
     writeBundle(_,bundle){
-      const files=Object.keys(bundle).filter(p=>p.startsWith("assets/")).map(p=>"/"+p)
-      const sw=readFileSync("public/sw.js","utf8")
-      const id=createHash("sha256").update(sw+JSON.stringify(files)+readFileSync("index.html")+readFileSync("public/manifest.webmanifest")).digest("hex").slice(0,14)
+      // 병렬로 완성된 파일의 순서와 운영체제의 줄바꿈이 캐시 버전을 바꾸지 않게 한다.
+      const files=Object.keys(bundle).filter(p=>p.startsWith("assets/")).sort().map(p=>"/"+p)
+      const source=(file:string)=>readFileSync(file,"utf8").replace(/\r\n?/g,"\n")
+      const sw=source("public/sw.js")
+      const hash=createHash("sha256").update(sw+JSON.stringify(files)+source("index.html")+source("public/manifest.webmanifest"))
+      for(const [,icon] of sw.matchAll(/"(\/icons\/[^"]+)"/g))hash.update(readFileSync("public"+icon))
+      const id=hash.digest("hex").slice(0,14)
       writeFileSync("dist/sw.js",sw.replace("__BUILD__",id).replace("/*__ASSETS__*/",files.map(f=>","+JSON.stringify(f)).join("")))
     }
   }],
   build: {
     outDir: "dist",
-    // 기출·용어 데이터가 커서 번들이 chunk 경고 기준을 넘는다.
-    // 코드 스플리팅 대상이 아니라 한 번에 읽는 정적 데이터라 경고를 올린다.
+    // 도판은 해당 화면에서 요청한다. 단일 파일만 그림까지 포함해 인터넷 없이 연다.
+    assetsInlineLimit:file=>mode==='portable'&&/\.(?:png|webp)$/.test(file)?true:undefined,
+    // 첫 화면에 불필요한 사진 인식 데이터는 요청 시 읽고 오프라인 설치본에는 모두 저장한다.
+    // 내용이 그대로인 자료는 앱 화면을 고칠 때에도 기존 URL을 재사용한다.
+    rollupOptions:{output:mode==='portable'?{inlineDynamicImports:true}:{
+     manualChunks(file:string){
+       const id=file.replaceAll('\\','/')
+       if(id.includes('/vendor/ocr/lstm-'))return 'ocr-runtime'
+       if(/\/vendor\/ocr\/kor-[0-1]\./.test(id))return 'ocr-korean-a'
+       if(/\/vendor\/ocr\/kor-[2-4]\./.test(id))return 'ocr-korean-b'
+       if(id.endsWith('/learn/worked.json'))return 'solutions'
+       if(id.endsWith('/learn/optionNotes.json'))return 'choices'
+       if(id.includes('/src/learn/')&&id.endsWith('.json'))return 'textbook'
+       if(id.includes('/src/lib/')&&id.endsWith('.json'))return 'review'
+       if(/\/src\/(?:papers|examRegions|firstIndex|secondReferences)\.json$/.test(id))return 'questions'
+       if(id.includes('/src/')&&id.endsWith('.json'))return 'examples'
+       if(id.includes('/node_modules/')&&!id.includes('pdfjs-dist'))return 'vendor'
+     }
+    }},
     chunkSizeWarningLimit: 1500,
   },
-});
+}));

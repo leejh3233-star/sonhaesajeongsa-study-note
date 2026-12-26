@@ -1,18 +1,20 @@
+import {AnswerTools} from './AnswerTools'
 import { answerMarks, archivedSource, archivedNotice, firstSources, original47, type FirstKey } from "../lib/answerKeys";
-import { useState } from "react";
+import {useAnswerPanel} from "../learn/nav";
 import { EXAM_QUESTIONS, isAllAccepted, isConceptPractice } from "../lib/questions";
 import { plainMeaning, readPassage } from "../lib/plain";
 import { eligible } from "../course";
 import { MUST_KNOW_ITEMS } from "../MustKnow";
 import {ExamCaution} from "./ExamCaution";
 import {answerLabel, ChoiceGuide} from "./ChoiceGuide";
+import {markedLabel,pickLabel,statementLabel} from '../learn/ChoiceReview'
 import { FirstLesson } from "./BasicLesson";
 import { PaperExplanation } from "./PaperExplanation";
 
 export const correctionNotes:Record<string,[string,string]>={
- "49-보험업법-14":["①에서 틀린 부분은 두 장치를 꼭 함께 두라는 말이에요. 원칙은 직원의 어려움을 늘 들어 줄 기구를 두는 거예요. 근로자참여법에 따라 고충처리위원을 둔 회사는 고객응대직원 전담 위원을 선임하거나 위촉하면 돼요.","https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=04&joNo=0085&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
- "49-보험업법-27":["③에서 ‘다음 달 말일까지’는 맞아요. 받는 곳을 ‘금융감독원’으로 쓴 게 틀렸어요. 매월의 업무보고서는 다음 달 말일까지 금융위원회에 내요.","https://www.law.go.kr/lsLawLinkInfo.do?chrClsCd=010202&lsJoLnkSeq=1000735046"],
- "49-보험업법-32":["②에서 검증확인서를 써 주는 곳에 ‘금융감독원’을 넣은 게 틀렸어요. 보험료와 해약환급금을 어떻게 계산하는지 검증하는 곳은 보험요율 산출기관 또는 독립계리업자예요.","https://law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0128&lsiSeq=265389&urlMode=lsScJoRltInfoR"],
+ "49-보험업법-14":["①에서 틀린 부분은 두 장치를 꼭 함께 두라는 말이에요. 원칙은 직원의 어려움을 늘 들어 줄 기구를 두는 거예요. 근로자참여법에 따라 고충처리위원을 둔 회사는 고객응대직원 전담 위원을 선임하거나 위촉하면 돼요.","https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&chrClsCd=010202&efYd=20250131&lsiSeq=265389#J85:4"],
+ "49-보험업법-27":["③에서 ‘다음 달 말일까지’는 맞아요. 법에 적힌 제출처를 ‘금융감독원’으로 바꿔서 틀렸어요. 법 제118조의 제출처는 금융위원회, 시행령에 따라 접수를 맡은 사람은 금융감독원장이에요.","https://www.law.go.kr/lsLawLinkInfo.do?chrClsCd=010202&lsJoLnkSeq=1000735046"],
+ "49-보험업법-32":["②에서 검증확인서를 써 주는 곳에 ‘금융감독원’을 넣은 게 틀렸어요. 보험료와 해약환급금을 어떻게 계산하는지 검증하는 곳은 보험요율 산출기관 또는 독립계리업자예요.","https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&chrClsCd=010202&efYd=20250131&lsiSeq=265389#J128:0"],
  "49-손해사정이론-35":["확정표 손해사정이론 열에서 ③을 확인했어요. 잔존물 관련 실무와 보험자가 대위로 취득하는 권리를 구분하세요. 공식 해설은 확인하지 못했어요.",firstSources(49)!.notice],
  "49-손해사정이론-37":["확정표 손해사정이론 열의 답은 ③이에요. 사고가 한 번 일어난 뒤에도 보장이 계속되는 계약을 떠올려 보세요(상법 제649조 제2항). 공식 해설은 확인하지 못했어요.",firstSources(49)!.notice]
 }
@@ -52,6 +54,7 @@ export function AllAcceptedNote() {
 
 type Question = (typeof EXAM_QUESTIONS)[number];
 type Props = {
+  url:string;
   year: number;
   round: number;
   subject: string;
@@ -61,6 +64,7 @@ type Props = {
   seen: boolean;
   reviewing: boolean;
   onReveal: () => void;
+  readerPage?: string;
   paragraphs?:string[];
 };
 
@@ -164,17 +168,18 @@ function StudyNotes({ question:q }: { question:Question }) {
 }
 
 // 원문을 다시 가져오지 않고 현재 시험지에서 이미 판독된 네 보기만 비교한다.
-function ReadChoices({paragraphs,answers,picked,stem}:{paragraphs?:string[];answers:readonly number[];picked?:number;stem?:string}){
+function ReadChoices({id,paragraphs,answers,picked,stem}:{id:string;paragraphs?:string[];answers:readonly number[];picked?:number;stem?:string}){
   const lines=paragraphs?.filter(x=>/^[①②③④]/.test(x))??[]
   if(lines.map(s=>s[0]).join("")!=="①②③④" || lines.some(s=>s.length<2))return null
   return <div className="space-y-2">
-    {answers.map(n=><p key={n}><b>{answerLabel(stem)}</b><br/>{lines[n-1]}</p>)}
-    {picked&&!answers.includes(picked)&&<p><b>내가 고른 보기 · 오답</b><br/>{lines[picked-1]}</p>}
+    {answers.map(n=><p key={n}><b>{markedLabel(id,answerLabel(stem))}</b><br/>{lines[n-1]}</p>)}
+    {picked&&!answers.includes(picked)&&<p><b>내가 고른 보기 · {pickLabel(id,picked)}</b><br/>{lines[picked-1]}</p>}
   </div>
 }
 
-export function FirstAnswer({ year, round, subject, no, picked, answer, seen, reviewing, onReveal, paragraphs }: Props) {
-  const [open,setOpen] = useState(false);
+export function FirstAnswer({ url,year, round, subject, no, picked, answer, seen, reviewing, onReveal, paragraphs, readerPage }: Props) {
+  const [open,setOpen] = useAnswerPanel(readerPage);
+  const id = [round,subject,no].join("-");
   const question = EXAM_QUESTIONS.find(q => q.round === round && q.subject === subject && q.no === no);
   const practice = answer.kind === "practice";
   const accepted = answer.kind === "accepted";
@@ -192,22 +197,23 @@ export function FirstAnswer({ year, round, subject, no, picked, answer, seen, re
     </button>
     {!open && seen && <div className={muted + " mt-1"}>시험 중 답안·해설을 확인했어요.</div>}
     {open && <section aria-label="1차 답안과 해설" className="mt-2 space-y-3 rounded-xl border border-[var(--border)] p-3">
+      <AnswerTools id={id} stage={1} year={year} subject={subject} number={no} url={url} ai={!practice&&!accepted}/>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-black" aria-live="polite">
         <span>내 답 {picked ? labels[picked - 1] : "미응답"}</span>
         <span className={subhead}>{practice ? "확정답안 ① · 개념 연습 · 비채점" : accepted ? "전항 인정 · 채점 제외" :
-          answers ? "정답 " + answerMarks(answers) : "확정답안 미확인"}</span>
-        {answers && picked && <span className={muted}>{answers.includes(picked) ? "맞았어요" : "오답 · 다른 보기를 골랐어요"}</span>}
+          answers ? "정답 " + answerMarks(answers) + statementLabel(id) : "확정답안 미확인"}</span>
+        {answers && picked && <span className={muted}>{answers.includes(picked) ? "맞았어요" : pickLabel(id,picked)}</span>}
       </div>
-      {answers && <ChoiceGuide stem={stem}/>}
+      {answers && !statementLabel(id) && <ChoiceGuide stem={stem}/>}
       {answers && answers.length > 1 && <p className={muted}>복수 정답이에요. 위에 적힌 정답 중 하나만 골라도 맞아요.</p>}
       {accepted && <p>어느 번호를 골라도 인정된 문제예요. 앱에서는 점수에 넣지 않아요.</p>}
       {practice && <p>정답표에는 ①로 적혀 있어요. 그런데 표의 확률을 더하면 1이 넘어가요. 계산 방법만 연습하고 점수에는 넣지 않아요.</p>}
-      {answer.kind!=="unknown" && <FirstLesson id={[round,subject,no].join("-")} />}
-      {!question&&answers&&<ReadChoices paragraphs={paragraphs} answers={answers} picked={picked} stem={stem}/>}
+      {answer.kind!=="unknown" && <FirstLesson picked={picked} id={[round,subject,no].join("-")} />}
+      {!question&&answers&&<ReadChoices id={[round,subject,no].join("-")} paragraphs={paragraphs} answers={answers} picked={picked} stem={stem}/>}
       {question ? <>
         {answers && <div className="space-y-2">
-          {answers.map(n => <p key={n}><b className={subhead}>{labels[n - 1]} {answerLabel(stem)}</b><br/>{question.choices[n - 1]}</p>)}
-          {picked && !answers.includes(picked) && <p><b>{labels[picked - 1]} 내가 고른 보기 · 오답</b><br/>{question.choices[picked - 1]}</p>}
+          {answers.map(n => <p key={n}><b className={subhead}>{labels[n - 1]} {markedLabel(question.id,answerLabel(stem))}</b><br/>{question.choices[n - 1]}</p>)}
+          {picked && !answers.includes(picked) && <p><b>{labels[picked - 1]} 내가 고른 보기 · {pickLabel(question.id,picked)}</b><br/>{question.choices[picked - 1]}</p>}
         </div>}
         <div className={muted}>제{round}회 보험개발원 확정답안과 대조했어요. 아래 풀이는 학습용이에요.</div>
         <FirstSource round={round} />

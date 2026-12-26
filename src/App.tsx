@@ -8,6 +8,9 @@ import {PaperLab} from "./PaperLab"
 import {OutlineGame} from "./OutlineGame"
 import {Today,More} from "./Today"
 import {Challenge} from "./Challenge"
+import {quizMeaning,distractorsFor,repairOptions} from "./lib/wordSteps"
+import {WordContrast} from "./learn/TermBridge"
+import {revealReview} from "./learn/FactBridge"
 import {PlainMeaning} from "./components/PlainMeaning"
 import {indexText,normalizeWord,byId} from "./lib/plain"
 import {
@@ -60,6 +63,9 @@ type GroupStat = Dashboard["groupStats"][number];
 type Category = Term["category"];
 type Subject = Term["subject"];
 type Status = Term["status"];
+import {useSoundBoundary} from './learn/Voice'
+import {ReaderContext,useJourney} from './learn/nav'
+import {StudyBook} from './learn/StudyBook'
 type Tab = StudyTab;
 
 // 브라우저가 띄우는 앱 설치 안내 이벤트 (크롬·엣지 등)
@@ -174,7 +180,7 @@ function AppInner() {
   const [tab, setTab] = usePersistentState<Tab>(
     "tab",
     "today",
-    isOneOf<Tab>("write","outline","today","more","duel","game", "second", "exam", "decode", "must", "card", "quiz", "list", "add"),
+    isOneOf<Tab>("learn","write","outline","today","more","duel","game", "second", "exam", "decode", "must", "card", "quiz", "list", "add"),
   );
   // 한 번 연 탭은 숨기기만 하고 살려 둔다. 분석 중이던 작업과 보던 위치,
   // 적어 둔 글이 다른 탭에 다녀와도 그대로 남아 있게 하기 위해서다.
@@ -182,6 +188,7 @@ function AppInner() {
     () => new Set<Tab>([tab]),
   );
   const [resetId,bumpReset]=useState(0)
+  const [pageMove,nextMove]=useState(0)
   const [notice, setNotice] = useState("");
   const [cardLaunch, setCardLaunch] = useState<CardLaunch | null>(null);
   useEffect(()=>{
@@ -243,7 +250,7 @@ function AppInner() {
   const [initialScrollY] = useState(
     () => readStored<Record<string, number>>("scroll", {}, isScrollMap)[tab] ?? 0,
   );
-  const pendingScrollRef = useRef<{ tab: Tab; y: number } | null>({
+  const pendingScrollRef = useRef<{ tab: Tab; y: number; align?:()=>number|undefined } | null>({
     tab,
     y: initialScrollY,
   });
@@ -312,8 +319,9 @@ function AppInner() {
     }
     const tryRestore = () => {
       if (cancelled) return;
-      scrollEl()?.scrollTo(0, pending.y);
-      window.scrollTo(0, pending.y);
+      const y=pending.align?.()??pending.y;
+      scrollEl()?.scrollTo(0, y);
+      window.scrollTo(0, y);
       attempts += 1;
       if (attempts >= 15) {
         restoringRef.current = false;
@@ -334,10 +342,14 @@ function AppInner() {
         window.removeEventListener(name, cancel);
       }
     };
-  }, [tab, scrollEl]);
+  }, [tab, scrollEl, pageMove]);
 
-  const switchTab = (next: Tab, scroll: "restore" | "top" = "restore") => {
+  const switchTab = (next: Tab, scroll: "restore" | "top" = "restore",y?:number,align?:()=>number|undefined) => {
     saveScroll();
+    if(y!==undefined){
+      pendingScrollRef.current={tab:next,y,align}
+      nextMove(v=>v+1)
+    }
     if (next === tab) {
       if (scroll === "top") {
         scrollEl()?.scrollTo(0, 0);
@@ -348,7 +360,8 @@ function AppInner() {
     const all = readStored<Record<string, number>>("scroll", {}, isScrollMap);
     pendingScrollRef.current = {
       tab: next,
-      y: scroll === "top" ? 0 : (all[next] ?? 0),
+      y: y ?? (scroll === "top" ? 0 : (all[next] ?? 0)),
+      align,
     };
     setTab(next);
     setVisited((prev) =>
@@ -407,6 +420,8 @@ function AppInner() {
     onError: () => setNotice("초기화하지 못했어요."),
   });
 
+  const journey=useJourney(tab,switchTab)
+  useSoundBoundary([tab,journey.page,pageMove,settingsOpen,syncOpen,resetId].join('/'))
   const terms = dash.data?.terms ?? [];
   const stats = dash.data?.stats;
 
@@ -421,6 +436,7 @@ function AppInner() {
           background: "var(--bg)",
         }}
       />
+      <ReaderContext.Provider value={journey}>
       <main className="mx-auto w-full max-w-3xl px-4 pb-32">
         {/* 예전에는 큰 제목과 공부 현황·암기 블록이 모든 탭 위에 쌓여 있어
             뭘 하려면 한참 스크롤해야 했다. 지금은 한 줄짜리 바만 남기고,
@@ -511,6 +527,7 @@ function AppInner() {
 
         {/* 한 번 연 탭은 숨기기만 한다. 분석 작업·보던 문제·적어 둔 글이
             다른 탭에 다녀와도 그대로 이어진다. */}
+        {visited.has("learn") && <div hidden={tab!=="learn"}><StudyBook key={resetId} active={tab==="learn"}/></div>}
         {dash.data && visited.has("today") && <div hidden={tab!=="today"}><Today key={resetId} terms={terms} onGo={t=>switchTab(t,"top")} onMark={(termKey,status)=>setStatus.mutate({termKey,status})}/></div>}
         {TRACK!=="공통" && visited.has("outline")&&<div hidden={tab!=="outline"}><OutlineGame/></div>}
         {dash.data && visited.has("duel") && <div hidden={tab!=="duel"}><Challenge terms={terms} onAnswer={(termKey,correct)=>recordQuiz.mutate({termKey,correct})}/></div>}
@@ -660,19 +677,21 @@ function AppInner() {
           </div>
         )}
       </main>
+      </ReaderContext.Provider>
 
       <JobPill onOpen={openJob} />
 
       <nav className="dock" aria-label="공부 메뉴"><div>
        {([
         ["today","오늘","M3 10 12 3 21 10V21H15V14H9V21H3Z"],
+        ["learn","이론","M3 4Q8 3 12 6Q16 3 21 4V20Q16 19 12 21Q8 19 3 20ZM12 6V21"],
         ["game","게임","M9 6H15Q20 4 21 12L22 17Q22 22 17 18L15 16H9L7 18Q2 22 2 17L3 12Q4 4 9 6ZM8 10V14M6 12H10M15 13H15.3M18 10H18.3"],
         ["exam","기출","M5 3H15L20 8V21H5ZM14 3V9H20M9 12H15M9 16H13"],
         TRACK==="공통"?["quiz","퀴즈","M4 4H20V20H4ZM8 12L11 15 17 9"]:["second","실전","M14 6L18 10M4 20 9 19 21 7 17 3 5 15ZM12 21H21"],
         ["more","더보기","M4 5H9V10H4ZM15 5H20V10H15ZM4 15H9V20H4ZM15 15H20V20H15Z"]
        ] as [Tab,string,string][]).map(([id,name,d])=>{
          const current=tab==="write"?"second":tab==="duel"||tab==="outline"?"game":(["card","must","decode","list","add"].includes(tab)||tab==="quiz"&&TRACK!=="공통")?"more":tab
-         return <button type="button" key={id} aria-current={current===id?"page":undefined} onClick={()=>switchTab(id,id===tab?"top":"restore")}>
+         return <button type="button" key={id} aria-current={current===id?"page":undefined} onClick={()=>id==='learn'?(tab==='learn'?journey.go('shelf'):journey.go(journey.page)):switchTab(id,id===tab?"top":"restore")}>
          <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d}/></svg>{name}</button>
        })}</div>
       </nav>
@@ -1264,7 +1283,7 @@ function CardStudy({
                 </span>
                 <span
                   className="mt-3 block text-center text-xs font-black"
-                  style={{ color: STATUS_META[current.status].color }}
+                  style={{ color: current.status==="learning"?"var(--amber-label)":STATUS_META[current.status].color }}
                 >
                   지금 상태: {STATUS_META[current.status].label}
                   {current.correct + current.wrong > 0 &&
@@ -1294,7 +1313,7 @@ function CardStudy({
               type="button"
               onClick={() => mark("unknown")}
               className="rounded-2xl py-3.5 font-black text-white"
-              style={{ background: "var(--coral)" }}
+              style={{ background: "var(--coral)", color: "var(--on-accent)" }}
             >
               몰라요
             </button>
@@ -1310,7 +1329,7 @@ function CardStudy({
               type="button"
               onClick={() => mark("know")}
               className="rounded-2xl py-3.5 font-black text-white"
-              style={{ background: "var(--mint)" }}
+              style={{ background: "var(--mint)", color: "var(--on-accent)" }}
             >
               알아요
             </button>
@@ -1483,7 +1502,7 @@ function makeQuiz(
     const others = shuffle(
       terms.filter((t) => t.key !== term.key && t.subject !== term.subject),
     );
-    const distractors = [...sameGroup, ...sameSubject, ...others].slice(0, 3);
+    const distractors = distractorsFor(term,[...sameGroup, ...sameSubject, ...others]);
     return {
       term,
       options: shuffle([term, ...distractors]),
@@ -1663,12 +1682,14 @@ function ChoiceQuiz({
     );
   }
 
-  const q = questions[qi] as Question;
+  const stored = questions[qi] as Question;
   const answered = picked !== null;
+  const q=answered?stored:{...stored,options:repairOptions(stored.term,stored.options,terms)};
   const wasCorrect = picked === q.term.key;
 
   const choose = (key: string) => {
     if (answered) return;
+    if(q.options!==stored.options)setQuestions(questions.map((it,i)=>i===qi?q:it));
     setPicked(key);
     const correct = key === q.term.key;
     if (correct) setScore((s) => s + 1);
@@ -1710,7 +1731,7 @@ function ChoiceQuiz({
               이 뜻에 맞는 용어는?
             </p>
             <p className="mt-1 text-xl font-bold leading-relaxed">
-              {byId.get(q.term.key)?.easy ?? q.term.easy}
+              {quizMeaning(q.term)}
             </p>
           </>
         )}
@@ -1731,10 +1752,10 @@ function ChoiceQuiz({
               key={opt.key}
               type="button"
               disabled={answered}
-              onClick={() => choose(opt.key)}
+              onClick={e=>{choose(opt.key);revealReview(e.currentTarget)}}
               className={`rounded-2xl px-5 py-4 text-left font-bold leading-relaxed ${cls}`}
             >
-              {q.askDefinition ? (byId.get(opt.key)?.easy ?? opt.easy) : opt.term}
+              {q.askDefinition ? quizMeaning(opt) : opt.term}
               {answered && isAnswer && <span className="block text-sm">{isPicked?"✓ 내가 고른 정답":"✓ 정답"}</span>}
               {answered && isPicked && !isAnswer && <span className="block text-sm">✕ 내가 고른 오답</span>}
             </button>
@@ -1749,12 +1770,13 @@ function ChoiceQuiz({
         >
           <div className="answerReview">
             {wasCorrect&&<strong>맞혔어요!</strong>}
-            <p className="correctText"><strong>✓ {q.askDefinition?"정답인 뜻":"정답인 용어"}</strong>　{q.askDefinition?(byId.get(q.term.key)?.easy??q.term.easy):q.term.term}</p>
+            <p className="correctText"><strong>✓ {q.askDefinition?"정답인 뜻":"정답인 용어"}</strong>　{q.askDefinition?quizMeaning(q.term):q.term.term}</p>
             {!wasCorrect&&q.options.filter(opt=>opt.key===picked).map(opt=><p key={opt.key}>
-              <strong>내가 고른 {q.askDefinition?"뜻에 맞는 용어":"용어의 뜻"}</strong>　{opt.term} · {byId.get(opt.key)?.easy??opt.easy}
+              <strong>내가 고른 {q.askDefinition?"뜻에 맞는 용어":"용어의 뜻"}</strong>　{opt.term} · {quizMeaning(opt)}
             </p>)}
+            <WordContrast id={q.term.key} picked={picked}/>
           </div>
-          <PlainMeaning term={byId.get(q.term.key)??q.term}/>
+          <PlainMeaning term={byId.get(q.term.key)??q.term} picked={picked}/>
           <button
             type="button"
             onClick={() => {
@@ -1853,7 +1875,7 @@ function TermList({
           aria-label="용어 검색"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="용어·쉬운 말·시험 표현·예시 검색"
+          placeholder="용어·쉬운 말·예시 찾기"
           className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 font-bold outline-none focus:border-[var(--accent)]"
         />
       </label>
@@ -2040,7 +2062,7 @@ function TermList({
                               }`}
                               style={
                                 t.status === s
-                                  ? { background: STATUS_META[s].color }
+                                  ? { background: STATUS_META[s].color, color: s==="learning"?"#533400":"var(--on-accent)" }
                                   : undefined
                               }
                             >
@@ -2087,7 +2109,7 @@ function TermList({
                 setConfirmReset(false);
               }}
               className="rounded-xl py-3 font-black text-white"
-              style={{ background: "var(--coral)" }}
+              style={{ background: "var(--coral)", color: "var(--on-accent)" }}
             >
               정말 초기화하기
             </button>
@@ -2274,7 +2296,7 @@ function AddTerm({
             aria-label="쉬운 풀이"
             value={easy}
             onChange={(e) => setEasy(e.target.value)}
-            placeholder="초등학생에게 설명하듯이 적어 보세요"
+            placeholder="처음 듣는 사람에게 내 말로 설명해 보세요"
             rows={3}
             className={inputCls}
           />

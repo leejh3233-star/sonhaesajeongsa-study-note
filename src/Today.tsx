@@ -1,8 +1,11 @@
+import {OfflineStudy} from './components/OfflineStudy'
+import {BookEntry} from './learn/StudyBook'
 import {AiStudyHistory} from "./components/AiStudyHistory"
 import {ReviewSummary} from "./components/ReviewSummary"
 import {StudyBackup} from "./components/StudyBackup"
 import {TRACK, choices} from "./course"
 import {type StudyTab} from "./jobs"
+import {PocketEntry} from './learn/Pocket'
 import {book, kday, type Mark} from "./lib/review"
 import {PlainMeaning} from "./components/PlainMeaning"
 import {WordGuide} from "./components/WordGuide"
@@ -66,7 +69,7 @@ function Guide(){
  <a href="https://certi.kidi.or.kr/" target="_blank" rel="noopener noreferrer">보험개발원 시험 공고 ↗</a></details>
 }
 export function More({onGo}:Tabs){
- return <><h2 className="sectionTitle">학습 도구</h2>{TRACK!=="공통"&&<button type="button" className="quickDuel" onClick={()=>onGo("outline")}><b>목차 게임</b>주제와 먼 항목 찾기 ›</button>}<Grid onGo={onGo} all/><Guide/><AiStudyHistory/><StudyBackup/><Reference/><details className="outlineGuide"><summary>자료 검토 범위 · 2.5.1</summary><p>2026. 12. 12. 자료 대조</p><p>1차 제37~49회 확정답안 1,560개를 대조했습니다. 복수 정답 7개를 포함한 1,552문항을 채점해요. 전항 인정 7문항과 확률 합에 문제가 있는 1문항은 점수에서 제외해요.</p><p>2차 954문항에 해설을 연결했어요. 공개 기출 압축파일에서 별도 공식 답안은 확인되지 않았어요. 학습용 예시와 외부 해설, AI 풀이는 채점 기준으로 쓰지 않아요.</p><p>개정 자료는 해당 문항에 확인일과 근거를 표시해요. 실시간으로 갱신되지 않아요. 계약일과 사고일, 해당 약관을 함께 확인하세요.</p><a href="https://certi.kidi.or.kr:10443/" target="_blank" rel="noopener noreferrer">시험 공고와 확정답안 확인 ↗</a></details></>
+ return <><h2 className="sectionTitle">학습 도구</h2>{TRACK!=="공통"&&<button type="button" className="quickDuel" onClick={()=>onGo("outline")}><b>목차 게임</b>주제와 먼 항목 찾기 ›</button>}<Grid onGo={onGo} all/><OfflineStudy/><Guide/><AiStudyHistory/><StudyBackup/><Reference/><details className="outlineGuide"><summary>자료 검토 범위 · 2.6.0</summary><p>2026. 12. 26. 기준</p><p>12과목 1,022단원에 기출 2,514문항의 기본 풀이와 그림 연습을 연결했어요. 같은 주제는 그림을 함께 써요. 반복 횟수는 제37~49회 수록 자료에서 센 값이에요. 다음 출제를 예측하는 수치는 아니에요.</p><p>1차 제37~49회 확정답안 1,560개를 대조했습니다. 복수 정답 7개를 포함한 1,552문항을 채점해요. 전항 인정 7문항과 확률 합에 문제가 있는 1문항은 점수에서 제외해요.</p><p>2차 954문항의 답안과 첨삭 예시는 공부노트에서 만든 학습 자료예요. 공개 기출 압축파일에서 별도 공식 답안은 확인되지 않았어요. 근거가 부족한 수치나 조건은 해당 풀이에 따로 표시해요. 예시 답안·외부 해설·AI 풀이는 실제 채점 기준으로 쓰지 않아요.</p><p>개정 자료는 해당 문항에 확인일과 근거를 표시해요. 실시간으로 갱신되지 않아요. 계약일과 사고일, 해당 약관을 함께 확인하세요.</p><a href="https://certi.kidi.or.kr:10443/" target="_blank" rel="noopener noreferrer">시험 공고와 확정답안 확인 ↗</a></details></>
 }
 function atTop(){document.querySelector("[data-generated-space-root]")?.scrollTo(0,0)}
 function say(term:Term,reverse:boolean){
@@ -112,15 +115,18 @@ export function Today({terms,onGo,onMark}:Tabs&{terms:Term[];onMark:(key:string,
  }
  if(run&&!term&&!paused)return <section className="round"><div className="flipNote"><Stack/><h2>한 판 완료!</h2><h3>처음부터 떠올린 용어 {run.wins} / {run.count}</h3><p>{run.queue.length>run.count?"헷갈린 용어도 한 번 더 풀었어요.":"모든 용어를 한 번에 떠올렸어요."}</p></div><button type="button" className="launch" onClick={()=>{save({queue:run.queue.slice(0,run.count).reverse(),at:0,wins:0,count:run.count,open:false,reverse:!run.reverse});atTop()}}>같은 카드 거꾸로 풀기</button><button className="launch lightBtn" type="button" onClick={()=>{save(null);atTop()}}>오늘 화면으로</button></section>
  return <section>
+   <PocketEntry/>
+   <BookEntry/>
    <WordGuide/>
    {TRACK!=="공통"&&<button type="button" className="writeOpen" onClick={()=>onGo("write")}><b>약술 따라 쓰기</b>문단 연습 · 백지 쓰기　›</button>}
-   <div className="hero"><Stack/><div className="heroText"><div className="heroTag">{TRACK==="공통"?"1차 공통":TRACK+" 2차"}　·　{due?("복습 "+due+"개"):"시간 제한 없음"}</div>
+   <div className="hero sn-play"><Stack/><div className="heroText"><div className="heroTag">{TRACK==="공통"?"1차 공통":TRACK+" 2차"}　·　{due?("복습 "+due+"개"):"시간 제한 없음"}</div>
    <h2>{term?"이어서 한 판":"오늘의 5문제"}</h2><p>{term?"풀던 카드가 남아 있어요.":"뜻을 먼저 떠올려 보세요."}</p></div>
    <button type="button" onClick={()=>term?setPause(false):start()}>{term?"이어하기":"5문제 시작"} <span aria-hidden="true">→</span></button></div>
    <div className="dayRow"><span>오늘 본 용어 <b>{intended}개</b></span>{!term?<button type="button" onClick={()=>start(true)}>뜻 보고 맞히기 ›</button>:<button type="button" onClick={()=>{if(confirm("풀던 한 판을 끝내고 새로 시작할까요?"))start()}}>새로 시작 ›</button>}</div>
    <h2 className="sectionTitle">짧게 한 판</h2><Grid onGo={onGo}/>
    <div className="jump">{TRACK==="공통"?<button type="button" onClick={()=>onGo("exam")}>기출 연습 <span>›</span></button>:<button type="button" onClick={()=>onGo("outline")}>목차 게임 <span>›</span></button>}<button type="button" onClick={()=>onGo("list")}>용어 찾기 <span>›</span></button></div>
    <ReviewSummary terms={terms}/>
+   <OfflineStudy/>
    <Guide/>
  </section>
 }

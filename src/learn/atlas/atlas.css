@@ -1,0 +1,11 @@
+.sn-atlas summary{font-weight:800;color:var(--accent)}
+.sn-atlas .sn-switch{margin:10px 0;gap:6px}
+.sn-atlas .sn-vis{margin:9px 0 12px;padding:9px}
+.sn-atlas .sn-vis .sn-small{font-size:max(15px,.88em)}
+.sn-vis svg.sn-plate-focus{background:white;box-shadow:0 0 0 1px #d3def2;overflow:hidden}
+.sn-marks{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.sn-marks button{border:1px solid var(--border);width:44px;min-height:44px;flex-grow:1;font-weight:800;font-size:max(17px,.96em);background:var(--surface2);border-radius:11px;color:var(--text)}
+.sn-marks button[aria-pressed=true]{color:white;background:#21469d;border-color:#193d96;box-shadow:inset 0 0 0 2px #c6dbff}
+.sn-atlas .sn-small+a{margin-top:3px}
+
+.sn-atlas-taps{cursor:pointer;touch-action:manipulation}

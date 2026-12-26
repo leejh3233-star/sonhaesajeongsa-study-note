@@ -1,5 +1,6 @@
 import {AnswerText} from "./components/AnswerText"
 import {answerLabel, ChoiceGuide, TrapNotes} from "./components/ChoiceGuide"
+import {markedLabel,pickLabel,statementLabel} from './learn/ChoiceReview'
 import {FirstLesson} from "./components/BasicLesson"
 import {PlainMeaning} from "./components/PlainMeaning"
 import {RuleNote} from "./components/RuleNote"
@@ -713,8 +714,8 @@ export function Exam({
                   >
                     <span className="mr-2 font-black">{LABELS[i]}</span>
                     {highlight(choice, highlightWords)}
-                    {answered && isAnswer && <b className="mt-2 block text-[var(--accent)]">{isPicked && "내 답 · "}{answerLabel(current.stem)}</b>}
-                    {answered && isPicked && !isAnswer && <b className="mt-2 block">내 답 · 오답</b>}
+                    {answered && isAnswer && <b className="mt-2 block text-[var(--accent)]">{isPicked && "내 답 · "}{markedLabel(current.id,answerLabel(current.stem))}</b>}
+                    {answered && isPicked && !isAnswer && <b className="mt-2 block">내 답 · {pickLabel(current.id,currentPicked)}</b>}
                   </button>
                 );
               })}
@@ -730,8 +731,8 @@ export function Exam({
                 role="status"
                 className="mt-4 rounded-xl bg-[var(--surface2)] p-3 font-black"
               >
-                <span className="block">{currentCorrect ? "맞혔어요!" : "다른 보기를 골랐어요."}</span>
-                내 답 {LABELS[currentPicked - 1]} · 정답 {current.answers.map(a => LABELS[a - 1]).join("·")}
+                <span className="block">{currentCorrect ? "맞혔어요!" : pickLabel(current.id,currentPicked)}</span>
+                내 답 {LABELS[currentPicked - 1]} · 정답 {current.answers.map(a => LABELS[a - 1]).join("·")}{statementLabel(current.id)}
                 {current.answers.length > 1 &&
                   <span className="block">정답 중 하나만 골라도 맞아요.</span>}
               </p>
@@ -740,13 +741,13 @@ export function Exam({
             {currentPicked !== null && !matchesStatus(status, currentCorrect) && (
               <p className="mt-2 text-sm text-[var(--dim)]">방금 푼 문제의 해설이에요. 다른 문제로 이동하면 이 문항은 목록에서 빠져요.</p>
             )}
-            {(ungraded || currentPicked!==null || currentBreakdown) && <FirstLesson id={current.id} />}
+            {(ungraded || currentPicked!==null || currentBreakdown) && <FirstLesson id={current.id} picked={currentPicked??undefined} />}
             {review && (currentBreakdown || currentPicked!==null) && <RuleNote note={review}/>}
             {!ungraded && <section aria-label="문항별 AI 분해" className="aiExtra">
               <h3 className="aiTitle">AI 추가 풀이 · 쉬운 말로 분해</h3>
               <p className="aiCaption">
                 {currentPicked === null && !currentBreakdown && "보기를 고르면 기본 해설이 표시돼요. "}
-                새 풀이 글은 학습 기록과 백업에 남고 계정 연동 시 동기화돼요. 새로 생성할 때는 문제와 보기를 선택한 AI에 보내요. API 키가 필요하며 사용료가 발생할 수 있어요.
+                새 풀이 글은 학습 기록과 백업에 남고 계정 연동 시 동기화돼요. 새로 생성할 때는 문제·보기와 기본 풀이, 관련 기준을 선택한 AI에 보내요. API 키가 필요하며 사용료가 발생할 수 있어요.
               </p>
               <button
                 type="button"
@@ -827,7 +828,7 @@ export function Exam({
                             : "var(--surface)",
                     color:
                       q.id === current.id || c !== null
-                        ? "#fff"
+                        ? "var(--on-accent)"
                         : "var(--dim)",
                   }}
                 >
@@ -861,7 +862,7 @@ export function Exam({
                 setConfirmReset(false);
               }}
               className="rounded-xl py-3 font-black text-white"
-              style={{ background: "var(--coral)" }}
+              style={{ background: "var(--coral)", color: "var(--on-accent)" }}
             >
               정말 초기화하기
             </button>
@@ -981,7 +982,7 @@ function BreakdownView({
                     <span
                       className="rounded-xl bg-[var(--tint)] px-2 py-0.5 text-sm font-black text-[var(--accent)]"
                     >
-                      {answerLabel(question.stem)}
+                      {markedLabel(question.id,answerLabel(question.stem))}
                     </span>
                   ) : (
                     <span className="rounded-full bg-[var(--surface2)] px-2 py-0.5 text-xs font-black text-[var(--dim)]">
@@ -1029,7 +1030,7 @@ function BreakdownView({
         }}
       >
         <h3 className="font-black">
-          시험 정답 {answerLabels} · 고른 이유
+          시험 정답 {answerLabels}{statementLabel(question.id)} · 고른 이유
         </h3>
         <AnswerText text={breakdown.answerWhy}/>
         {question.answers.length > 1 && (

@@ -209,7 +209,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
                 </button>)}
               </div>
             </>}
-            <FirstAnswer key={no} paragraphs={read?.key===[year,subject,no].join("-")?read.paragraphs:undefined} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
+            <FirstAnswer url={paper.url} key={no} paragraphs={read?.key===[year,subject,no].join("-")?read.paragraphs:undefined} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
               answer={current} seen={seen.includes(no)} reviewing={review}
               onReveal={() => setSeen(previous => previous.includes(no) ? previous : [...previous, no])} />
             <div className="mt-4 grid grid-cols-2 gap-2">

@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import data from './writing.json'
+import {EssayCoach} from './learn/EssayCoach'
 import {SUBJECTS,TRACK,eligible} from './course'
 import {isFiniteNumber,isOneOf,isString,usePersistentState} from './persist'
 import {Trace} from './components/Trace'
@@ -63,6 +64,7 @@ function FreeWrite({id,item,active}:{id:string;item:Lesson;active:boolean}){
      <span>{matches[i]?'본문에 있음 · '+matches[i]:'다시 확인 · '+words.split('|')[0]}</span>
      <p className="judgeCue">{cue}</p><p>{answer}</p>
     </div>)}
+    <EssayCoach subject={item.subject} title={item.title} short/>
     <strong>직접 확인한 문단 {confirmed.length} / {item.parts.length}</strong>
   </div>}
   {old&&<details className="deeper"><summary>직전 답안 보기</summary><p className="whitespace-pre-wrap">{old}</p>
@@ -102,6 +104,7 @@ function Workshop({item,active}:{item:Lesson;active:boolean}){
      <details className="deeper" key={'full'+mode+at}><summary>예시 답안 전체 읽기</summary>
       {item.parts.map(([heading,plain,body],i)=><div key={heading} className="judgeRow"><strong>{i+1}. {heading}</strong><p className="judgeCue">{plain}</p><p>{body}</p></div>)}
      </details>
+     <EssayCoach key={mode} subject={item.subject} title={item.title} short/>
      {!!terms.length&&<details className="deeper" key={'words'+mode+at}><summary>이 문단의 용어 함께 보기</summary>
        {terms.map(t=><details className="deeper" key={t.key}><summary>{t.term} · {t.subject}</summary><PlainMeaning term={t}/></details>)}
      </details>}

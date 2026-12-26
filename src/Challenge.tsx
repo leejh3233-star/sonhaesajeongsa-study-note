@@ -1,3 +1,5 @@
+import {WordContrast} from "./learn/TermBridge"
+import {wordPairOK,matchFor,quizMeaning,wordHint,repairOptions} from "./lib/wordSteps"
 import {PlainMeaning} from "./components/PlainMeaning"
 import { useMemo } from "react";
 import type { Term } from "./lib/schemas";
@@ -48,7 +50,7 @@ const normal = (s: string) => s.replace(/[\s·,./]+/g, "").toLowerCase();
 // 같은 뜻이거나 같은 표기의 커스텀 카드가 양쪽에 나오는 일을 피한다.
 function comparable(a: Term, b: Term) {
   return a.key !== b.key && a.subject === b.subject &&
-    normal(label(a)) !== normal(label(b)) && normal(a.easy) !== normal(b.easy);
+    wordPairOK(a,b);
 }
 
 function buildPool(terms: Term[], mode: Mode) {
@@ -61,13 +63,14 @@ function buildPool(terms: Term[], mode: Mode) {
   }
   return [...subjects.values()].flatMap(group => group
     .map(t => ({ t, choices: group.filter(u =>
-      (mode === "recall" || u.group === t.group) && comparable(t, u)) }))
+      (mode === "recall" || u.group === t.group || matchFor(t.key)===u.key) && comparable(t, u)) }))
     .filter(item => item.choices.length));
 }
 
 // 겹치는 두 글자와 분류를 이용해 같은 단원에서 헷갈리는 상대를 우선한다.
 function closeness(a: Term, b: Term) {
   const x = normal(label(a)), y = normal(label(b));
+  if(matchFor(a.key)===b.key)return 1000;
   let score = (a.group === b.group ? 100 : 0) + (a.category === b.category ? 2 : 0);
   for (let i = 1; i < x.length; i++) if (y.includes(x.slice(i - 1, i + 1))) score++;
   return score;
@@ -215,18 +218,21 @@ function MiniGames({ terms, onAnswer, scope }: Props & { scope: string }) {
     );
   }
   const term = byKey.get(q.target)!;
-  const options = q.options.map(k => byKey.get(k)!);
+  const listed=q.options.map(k => byKey.get(k)!);
   const answered = s.picked !== null;
+  const options=answered?listed:repairOptions(term,listed,terms.filter(t=>t.subject===term.subject));
   const correct = s.picked === q.target;
   const choose = (key: string) => {
     if (answered) return;
     const right = key === q.target;
-    const order = shuffled(q.options);
-    const rounds = !right && !retry ? [...s.rounds, { ...q, options: order }] : s.rounds;
+    const safe=options.map(t=>t.key);
+    const updated=s.rounds.map((r,i)=>i===s.index?{...q,options:safe}:r)
+    const order = shuffled(safe);
+    const rounds = !right && !retry ? [...updated, { ...q, options: order }] : updated;
     update({ ...s, picked: key, rounds, corrected: s.corrected + Number(retry && right) });
     onAnswer(q.target, right);
   };
-  const prompt = mode === "recall" && term.example.trim() ? term.example : term.easy;
+  const prompt = mode==="recall" ? wordHint(term.key)||term.example.trim()||quizMeaning(term) : quizMeaning(term);
   const max = retry ? misses : FIVE;
   const position = retry ? s.index - FIVE : s.index;
   const feedback = correct ? "맞혔어요!" : "✓ 정답　" + term.term;
@@ -253,7 +259,7 @@ function MiniGames({ terms, onAnswer, scope }: Props & { scope: string }) {
         {mode === "recall" && !answered && (s.clue === 1 || s.clue === 2) && (
           <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3" aria-live="polite">
             <p className="font-black tracking-wider text-[var(--accent)]">초성 · {initials(term)}</p>
-            {s.clue === 2 && <p className="leading-relaxed">{mask(prompt === term.easy ? term.memory || term.easy : term.easy, term)}</p>}
+            {s.clue === 2 && <p className="leading-relaxed">{mask(prompt === quizMeaning(term) ? term.memory || term.easy : quizMeaning(term), term)}</p>}
           </div>
         )}
       </div>
@@ -263,12 +269,13 @@ function MiniGames({ terms, onAnswer, scope }: Props & { scope: string }) {
             <p className="text-lg font-black" style={{color:correct ? "var(--mint)" : "var(--text)"}}>
               {correct ? "✓ " : ""}{feedback}
             </p>
+            <WordContrast id={term.key} picked={s.picked}/>
             {(mode === "pair" ? options : [term,...options.filter(t=>t.key===s.picked&&t.key!==term.key)]).map(t =>
               <div key={t.key} className="border-l-4 pl-3" style={{borderColor:t.key === term.key ? "var(--mint)" : "var(--border)"}}>
                 <p className="font-black">{t.term}
                   {t.key === term.key ? " · 정답" : t.key === s.picked ? " · 내가 고른 오답" : ""}
                 </p>
-                <PlainMeaning term={t}/>
+                <PlainMeaning term={t} picked={t.key===term.key?s.picked:term.key}/>
               </div>
             )}
             <button type="button" className={primary} onClick={() => update({ ...s, index: s.index + 1, picked: null, clue: 0 })}>

@@ -1,10 +1,7 @@
 // 자료 기준일은 기기 시계나 AI 응답으로 갱신하지 않는다. 개정문과 적용례를 함께 대조한 항목만 넣는다.
-export const reviewDate = "2026-12-12";
-type Source = [title:string, href:string];
-type Note = {
-  title:string; date:string; scope:string; change:string; sources:Source[];
-  event?:"선고"|"개정";
-};
+import {checkedDate,comparison,changes,relatedChanges,questionRef,type Note,type Ref} from '../learn/amendments'
+export const reviewDate = checkedDate;
+export type {Ref} from '../learn/amendments';
 const ordinaryWage:Note = {
   title:"통상임금 판단 기준 변경",date:"2024-12-19",event:"선고",
   scope:"선고일 이후의 연장근로 등부터 새 기준을 적용합니다. 해당 사건과 선고 당시 같은 쟁점으로 재판 중이던 병행사건에는 소급 적용합니다.",
@@ -40,11 +37,12 @@ const injury:Note = {
 };
 const training:Note = {
   title:"손해사정사와 보조인 교육",date:"2024-08-07",
-  scope:"제48회 시험에서 지문에 지정한 시행일을 적용합니다. 교육 대상에 따라 기준일이 다릅니다.",
-  change:"손해사정사는 유효한 최초 등록일, 보조인은 보조인이 된 날을 기준으로 매 2년이 되는 날부터 12개월 안에 교육을 받습니다. 외부 교육 5시간 이상은 총시간에 포함됩니다.",
+  scope:"2024년 8월 7일에 이미 등록일 또는 보조인이 된 날부터 2년이 지났다면 그 시행일부터 12개월 안에 먼저 교육을 받고, 시행일을 기준으로 매 2년이 되는 날부터 12개월 안에 다시 받아요.",
+  change:"손해사정사는 유효한 최초 등록일, 보조인은 보조인이 된 날을 기준으로 매 2년이 되는 날부터 12개월 안에 교육을 받습니다. 시행령 별표 기준은 손해사정사 20시간, 자격 2개 이상인 경우 30시간, 보조인 15시간 이상입니다. 외부 교육 5시간 이상은 총시간에 포함됩니다.",
   sources:[
     ["보험업법 제186조의2·제189조","https://www.law.go.kr/lsInfoP.do?lsiSeq=265389"],
     ["보험업법 시행령 제96조의4·제99조","https://www.law.go.kr/LSW/lsInfoP.do?efYd=20261002&lsiSeq=290427"],
+    ["시행령 부칙 제2조 · 2024년 8월 7일 교육시기 특례","https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&chrClsCd=010202&efYd=20261002&lsiSeq=290427"],
     ["시행령 별표 7의2 · 교육 기준 PDF","https://www.law.go.kr/flDownload.do?bylClsCd=110201&flSeq=157298679&gubun="],
   ],
 };
@@ -60,11 +58,10 @@ const eligibility:Note = {
 const commission:Note = {
   title:"보험대리점의 모집수수료 한도 적용 확대",date:"2026-07-01",
   scope:"제48회가 묻는 지급 상대방과 중개사 보수는 당시 기준으로 판단합니다. 아래는 그 뒤 달라진 초년도 수수료 한도입니다.",
-  change:"적용 대상 계약 중 시행일부터 체결하는 계약에는 월납 보험료의 12배 한도를 보험대리점이 소속 설계사에게 지급하는 단계에도 적용합니다.",
-  sources:[["금융위원회 · 판매수수료 개편","https://www.fsc.go.kr/no010101/87217"]],
+  change:"시행일부터 체결한 대상 계약은 보험대리점이 소속 설계사에게 첫해 수수료 등을 줄 때도 한도를 적용해요. 월납의 기본 예시는 월 보험료의 12배예요. 대상 상품과 예상 해약환급금 등의 반영 여부는 감독규정을 확인해요.",
+  sources:[["금융위원회 · 판매수수료 개편","https://www.fsc.go.kr/no010101/87217"],["보험업감독규정 제4-11조·제4-32조와 제2026-3호 부칙","https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000288080"]],
 };
-export type Ref = {stage:1|2;year:number;subject:string;number:number};
-const byQuestion:Record<string,Note> = {
+export const byQuestion:Record<string,Note> = {
   "1-보험업법-2025-17": {
     "title": "승환계약 때 비교해 알려야 하는 항목",
     "date": "2026-04-21",
@@ -133,8 +130,22 @@ const byQuestion:Record<string,Note> = {
   "2-제3보험-2023-5": medical, "2-제3보험-2023-6": medical,
   "2-제3보험-2021-5": medical,
 };
+export const readingUpdates:Record<string,Note[]>={
+ B9:[training], V7:[training], B4:[commission,byQuestion["1-보험업법-2025-19"]],
+ D1:[invalidContract],D4:[beneficiary],C10:[beneficiary],D6:[medical,byQuestion["1-보험업법-2025-19"]],
+ A4:[injury],W3:[ordinaryWage]
+}
+export function updatesFor(id:string){
+ return [...changes.filter(e=>e.units.includes(id)),...(readingUpdates[id]||[])]
+}
 export function ruleFor(q:Ref): Note | undefined {
-  return byQuestion[[q.stage,q.subject,q.year,q.number].join("-")];
+  return byQuestion[[q.stage,q.subject,q.year,q.number].join("-")]??comparison(q);
+}
+// 한 문항에 예외, 비교 조문, 후속 판례가 함께 붙을 수 있다.
+export function rulesFor(q:Ref):Note[]{
+  const old=byQuestion[[q.stage,q.subject,q.year,q.number].join("-")]
+  const all=[old,comparison(q),...relatedChanges(questionRef(q))]
+  return [...new Set(all.filter((r):r is Note=>!!r))]
 }
 export function essayRule(subject:string, topic:string):Note | undefined {
   if(subject==="책임·근재"&&/통상임금/.test(topic))return ordinaryWage;
@@ -142,19 +153,22 @@ export function essayRule(subject:string, topic:string):Note | undefined {
   if(subject==="자동차보험"&&/치료관계비|경상환자/.test(topic))return injury;
 }
 export function statusFor(note:Note) {
-  return note.date>reviewDate?"시행 예정":note.event??(note===medical?"출시":"시행");
+  if(note.event==="유효기간 말일")return note.event;
+  if(note.date>reviewDate)return note.event==="적용"?"적용 예정":"시행 예정";
+  return note.event??(note===medical?"출시":"시행");
 }
-export const answerStyle = "한글은 맞춤법과 띄어쓰기를 지키세요. 소문항마다 (1), (2)처럼 번호와 짧은 제목을 한 줄에 쓰고 본문은 다음 줄부터 두 문장 이내의 문단으로 나누세요. 항목 사이에는 빈 줄을 두고 계산식은 독립된 줄에 놓으세요. 연산자 양옆은 한 칸씩 띄우고 자릿수, 단위와 부호를 유지하세요. 표, HTML, 마크다운은 쓰지 마세요.";
-export function ruleInstruction(note?:Note) {
+export const answerStyle = "한글은 맞춤법과 띄어쓰기를 지키세요. 소문항마다 (1), (2)처럼 번호와 짧은 제목을 한 줄에 쓰고 본문은 다음 줄부터 두 문장 이내의 문단으로 나누세요. 항목 사이에는 빈 줄을 두고 계산식은 독립된 줄에 놓으세요. 연산자 양옆은 한 칸씩 띄우고 금액에는 세 자리마다 쉼표를 쓰고 원·달러 등 단위와 부호를 표시하세요. 길거나 복잡한 계산은 구할 값, 나눌 기준, 계산, 검산을 한 단계씩 보여 주세요. 표, HTML, 마크다운은 쓰지 마세요.";
+export function ruleInstruction(note?:Note|Note[]) {
+  const list=Array.isArray(note)?note:note?[note]:[]
   return [
-    "문제에 명시된 계약·사고 시점과 약관 판본을 우선하고 당시 기준만 설명하세요. 별도 화면에 제공하는 후속 변경, 최신 규정, 시행 예정 내용은 답안에 쓰거나 소급하지 마세요. 검증하지 못한 사항은 확인 필요로 남기세요.",
-    note ? [reviewDate+"에 대조한 자료",note.title,note.date,statusFor(note),note.scope,note.change,...note.sources.map(s=>s[0])].join(" · ")
+    "공포일과 시행일을 구별하고 부칙의 적용례와 예외를 확인하세요. 문제에 명시된 계약·사고 시점과 약관 판본을 우선하고 당시 기준만 설명하세요. 별도 화면에 제공하는 후속 변경, 최신 규정, 시행·적용 예정 내용은 답안에 쓰거나 소급하지 마세요. 유효기간 말일은 효력이 시작되는 날이 아닙니다. 검증하지 못한 사항은 확인 필요로 남기세요.",
+    list.length?list.map(n=>[n.checked??reviewDate,"대조",n.title,n.date,statusFor(n),n.scope,n.change,...n.sources.map(s=>s[0])].join(" · ")).join("\n")
       : "이 문제에는 따로 대조한 개정 자료가 없습니다. 변경 유무를 추정하지 마세요.",
   ].join("\n");
 }
 // AI가 출처 없는 최신성·공식성 주장을 만들어도 개정 안내로 재사용하지 않는다.
 export function hasUnsupportedClaim(value:unknown) {
-  return /(?:최신|현행|현재\s*(?:시행|적용|기준)|개정(?:\s*(?:후|전|법|약관|사항|내용)|된|되어|됐)|시행\s*예정|공식\s*(?:모범\s*)?(?:답안|정답|채점)|검증\s*완료|https?:\/\/)/.test(JSON.stringify(value).normalize("NFKC").replace(/[\u200b-\u200d\ufeff]/g,""));
+  return /(?:최신|현행(?!\s*원가)|개정법|시행일은|2027(?:년|[.\-/]).{0,28}(?:시행|적용|법률|개정)|현재\s*(?:시행|적용|기준)|개정(?:\s*(?:후|전|법|약관|사항|내용)|된|되어|됐)|(?:시행|적용)\s*예정|유효기간\s*말일|공식\s*(?:모범\s*)?(?:답안|정답|채점)|검증\s*완료|https?:\/\/)/.test(JSON.stringify(value).normalize("NFKC").replace(/[\u200b-\u200d\ufeff]/g,""));
 }
 export const reviewError = "AI가 출처나 개정 사항을 별도로 언급해 풀이를 보류했어요. 문제 원문과 자료 확인 범위를 대조하세요.";
 

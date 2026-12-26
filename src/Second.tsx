@@ -6,6 +6,8 @@ import { api } from "./api";
 import { useJobs } from "./jobs";
 import type { StudyTab } from "./jobs";
 import {
+  readStored,
+  writeStored,
   isFiniteNumber,
   isOneOf,
   isString,
@@ -15,6 +17,7 @@ import { AnswerText } from "./components/AnswerText";
 import { RuleNote } from "./components/RuleNote";
 import { essayRule } from "./lib/verifiedRules";
 import writing from "./writing.json";
+import {EssayCoach} from "./learn/EssayCoach";
 import { PracticeTopics, showEssay } from "./components/PracticeTopics";
 
 // 신체 2차 전용. 시간표는 제49회 기준이며 선발 예정 인원은 매년 공고를 따른다.
@@ -648,7 +651,7 @@ export function Second({
     "",
     isString,
   );
-  const [essayTopicId, setEssayTopicId] = usePersistentState<string>(
+  const [essayTopicId, changeEssayTopic] = usePersistentState<string>(
     "second:essay-topic",
     "med-t01",
     isString,
@@ -658,6 +661,18 @@ export function Second({
     "",
     isString,
   );
+  function setEssayTopicId(next: string) {
+    const active = TOPICS.find(t=>t.id===essayTopicId)?.id ?? TOPICS[0].id;
+    if (active===next || !TOPICS.some(t=>t.id===next)) return;
+    const key = "second:draft:"+active;
+    writeStored(key,draft);
+    if (draft && readStored(key,"",isString) !== draft) {
+      onNotice("초안을 보관할 공간이 부족해요. 입력한 답안을 복사해 두세요.");
+      return;
+    }
+    setDraft(readStored("second:draft:"+next,"",isString));
+    changeEssayTopic(next);
+  }
   const [timerMin, setTimerMin] = usePersistentState(
     "second:timer-min",
     25,
@@ -881,9 +896,8 @@ export function Second({
       <section ref={essaySection} tabIndex={-1} aria-label="2차 약술 연습" className="scroll-mt-3 mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
         <h3 className="text-lg font-black">✍️ 약술 쓰기 연습 + AI 첨삭</h3>
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          목차부터 잡고, 시간을 재고 써 보세요. 첨삭하면 추정 점수(10점
-          만점), 빠진 쟁점, 틀린 부분, 모범 목차와 모범 답안을 만들어
-          저장해요. 다른 탭에 다녀와도 적어 둔 답안은 그대로 남아요.
+          답을 가리고 한 줄부터 써 보세요. 글은 주제마다 따로 보관해요.
+          예시를 본 뒤 내 글에 대한 추가 의견이 필요하면 AI 첨삭을 선택하세요.
         </p>
         <label className="mt-3 block">
           <span className="mb-1 block text-sm font-black">연습 주제</span>
@@ -930,6 +944,7 @@ export function Second({
         <p className="mt-3 rounded-xl bg-[var(--surface2)] px-3.5 py-3 font-bold leading-relaxed">
           [{essayTopic.subject}] {essayTopic.prompt}
         </p>
+        <EssayCoach subject={essayTopic.subject} title={essayTopic.title} draft={draft}/>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {[10, 25, 45, 90].map((min) => (

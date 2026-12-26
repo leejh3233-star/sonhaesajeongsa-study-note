@@ -5,6 +5,7 @@ import {firstLesson,secondLesson} from "../src/lib/basicLessons"
 import {paperSolutions} from "../src/lib/paperExamples"
 import {firstAnswerKey} from "../src/lib/answerKeys"
 import papers from "../src/papers.json"
+import {worked} from "../src/learn/library"
 import archive from "../src/lib/archiveLessons.json"
 import older from "../src/lib/archiveNotes.json"
 import business from "../src/lib/businessNotes.json"
@@ -35,33 +36,39 @@ for(let round=37;round<=49;round++){
       validate(id,data.note)
       const key=firstAnswerKey(round,subject,n)
       assert.notEqual(key.kind,"unknown",id)
-      if(round>=48)assert(data.individual,id)
+      assert(data.individual,id)
       if(data.individual)individual++
       if(data.items)assert.equal(key.kind,"graded",id)
     }
   }
 }
 const ids=[business,contract,theory,older,archive.byId].flatMap(o=>Object.keys(o))
-assert.equal(ids.length,1560)
-assert.deepEqual(new Set(ids),firstIds)
+assert.equal(ids.length,new Set(ids).size)
+for(const id of ids)assert(firstIds.has(id),id)
 assert.equal(firstLesson("50-보험업법-1"),undefined)
 const groups=new Set(papers.map(p=>p.group))
 const secondIds=new Set(papers.map(p=>p.id))
 const names=[body,vehicle,marine,account].flatMap(o=>Object.keys(o))
 assert.equal(names.length,new Set(names).size)
 for(const name of names)assert(groups.has(name)||secondIds.has(name),name)
+assert.deepEqual(new Set(Object.keys(worked)),new Set([...firstIds,...secondIds]))
+// 중복된 개별 풀이를 남기면 화면이나 추가 해설에서 서로 다른 결론을 낼 수 있다.
+const oldNotes=[business,contract,theory,older,body,vehicle,marine,account,paperSolutions]
+for(const [id,row] of Object.entries(worked)){
+  assert.equal(Number(Boolean(row[2]))+oldNotes.filter(o=>Object.hasOwn(o,id)).length,1,id)
+}
 let specific=0
 for(const p of papers){
   const d=secondLesson(p)
   assert(d,p.id)
   validate(p.id,d.note)
   const example=!!paperSolutions[p.id]
-  assert(!(d.individual&&example),p.id)
-  if(p.round>=48)assert(d.individual||example,p.id)
-  if(d.individual||example)specific++
+  if(example)assert.equal(d.note[0],paperSolutions[p.id].answer,p.id)
+  assert(d.individual,p.id)
+  if(d.individual)specific++
 }
-assert.equal(individual,282)
-assert.equal(specific,152)
+assert.equal(individual,1560)
+assert.equal(specific,954)
 assert.equal(groups.size,80)
 assert.equal(secondLesson({id:"unknown",group:"unknown"}),undefined)
 

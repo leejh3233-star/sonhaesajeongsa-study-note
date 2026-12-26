@@ -3,7 +3,8 @@ import { materialTerms } from "./studyContext";
 import { EXAM_QUESTIONS, isConceptPractice, isAllAccepted } from "./questions";
 import { callAi, type AiTask, getActiveKey, AiKeyMissingError } from "./ai";
 import {checkReading, localHints, materialGuide, rememberReading, rememberBreakdown} from "./aiStudy";
-import {answerStyle, essayRule, ruleFor, ruleInstruction, hasUnsupportedClaim, reviewError} from "./verifiedRules";
+import {answerStyle, hasUnsupportedClaim, reviewError} from "./verifiedRules";
+import {questionInstruction,agreedChoice,writingSupport,breakdownIssue,unsupportedReference,sourceConflict} from "./answerContext";
 import {
   getCachedBreakdown,
   saveBreakdown,
@@ -227,6 +228,7 @@ export async function breakdownQuestionText(
       ? `${question.stem}\n${question.passage}`
       : question.stem,
   );
+  const ref={stage:1 as const,year:question.year,subject:question.subject,number:question.no}
   const gen = await completeWithParts<BreakdownGen>(
     "breakdownGen",
     `다음은 손해사정사 1차시험 실제 기출문제예요 (제${question.round}회 ${question.subject} ${question.no}번). 전문 용어가 어려운 수험생을 위해 이 문제를 완전히 분해해 주세요.\n\n[문제 원문 조각]\n${segments
@@ -235,18 +237,19 @@ export async function breakdownQuestionText(
       .map((c, i) => `${labels[i]} ${c}`)
       .join("\n")}\n\n[학습용 정답] ${question.answers
       .map((a) => labels[a - 1])
-      .join(", ")}${question.answers.length > 1 ? " (복수정답·전원정답 처리된 문제예요)" : ""}${glossaryFor(
+      .join(", ")}${question.answers.length > 1 ? " (복수 정답 중 하나를 고르면 되는 문제예요)" : ""}${glossaryFor(
       `${question.stem} ${question.passage} ${question.choices.join(" ")}`, question.subject,
     )}`,
     [
       courseInstruction(question.subject),
-      ruleInstruction(ruleFor({stage:1,year:question.year,subject:question.subject,number:question.no})),
+      questionInstruction(ref),answerStyle,
       EASY_STYLE,
       comparisonGuide,
       "partEasy에는 문제 원문 조각 번호 순서대로, 각 조각만 쉬운 말로 바꿔 넣으세요. 화면에서 원문 조각 바로 아래에 그 쉬운 말이 나옵니다. 나중에 원문만 봐도 쉬운 뜻이 떠오르는 게 목표예요.",
       "choices는 보기 ①②③④ 순서대로, easy에는 그 보기만 쉬운 말로 바꾸세요.",
       "verdict에는 보기별 판단과 그 이유를 분리해 쓰세요. 틀린 문장은 어느 단어를 바꾸면 맞는지 설명하세요. answerWhy에는 원칙과 지문 적용, 결론을 빈 줄로 나누고 계산식을 독립된 줄에 두세요. 한글 띄어쓰기와 문장 뒤 공백을 지키고 마크다운이나 표는 쓰지 마세요.",
       "학습용 정답이 주어졌으니 보기별 판단(verdict)과 answerWhy는 반드시 그 정답과 일치해야 합니다. '옳지 않은 것을 고르는 문제'처럼 뒤집어 묻는 문제면 그 점을 askEasy에서 먼저 쉽게 알려 주세요.",
+      "answerWhy의 첫 줄에는 정답 기호 "+agreedChoice(ref)+"만 적고, 한 줄을 비운 다음 설명하세요. 네 보기의 easy와 verdict가 모두 필요합니다. 제공된 근거와 지문이 모순되면 기호 대신 불일치라고 적으세요.",
       "조건, 예외(다만 뒤), 부정 표현, 숫자·기간은 절대 빠뜨리거나 뒤집지 마세요. 원문에 없는 법률 내용을 만들어 단정하지 마세요.",
     ].join("\n"),
     segments,
@@ -256,7 +259,8 @@ export async function breakdownQuestionText(
     },
     (r) => r.partEasy,
   );
-  if(hasUnsupportedClaim(gen))throw Error(reviewError);
+  const issue=breakdownIssue(ref,gen,gen)
+  if(issue)throw Error(issue)
   const breakdown = assembleBreakdown(gen, segments, question.choices);
   rememberBreakdown(question,breakdown);
   saveBreakdown(questionId, breakdown);
@@ -278,6 +282,7 @@ export async function gradeEssay(args: {
     throw new Error("답안이 너무 길어요. 12,000자 안에서 써 주세요.");
   }
   if (TRACK === "공통" || !eligible(args.subject)) throw Error("과목을 다시 선택해 주세요.");
+  const support=writingSupport(args.subject,args.topic,args.prompt)
   const raw = await callAi({
     task: "essay",
     system: [
@@ -287,7 +292,7 @@ export async function gradeEssay(args: {
       "답안에 없는 내용을 잘 썼다고 하지 마세요. 틀린 숫자·요건은 wrong에 바른 내용과 함께 적으세요. 확실하지 않은 법령·약관 내용은 단정하지 말고 확인이 필요하다고 적으세요.",
       "modelAnswer는 실제 답안지에 쓸 수 있는 약술 답안으로, 목차 번호(Ⅰ. Ⅱ. 1. 2.)를 붙이고 핵심을 빠짐없이 담되 장황하지 않게 쓰세요. 각 목차는 줄을 바꾸어 쓰고, 한 목차는 한두 문단으로 짧게 나누세요.",
       answerStyle,
-      ruleInstruction(essayRule(args.subject,args.topic)),
+      support,
       "설명은 쉬운 말로 하되, 시험 용어는 정확한 용어를 그대로 쓰세요.",
     ].join("\n"),
     prompt: `다음은 ${TRACK}손해사정사 2차시험 ${args.subject} 과목 약술 연습 답안이에요.\n\n[주제] ${args.topic}${args.prompt ? `\n[문제] ${args.prompt}` : ""}\n\n[수험생 답안]\n${answer}${glossaryFor(`${answer} ${args.topic}`, args.subject, 10)}`,
@@ -298,6 +303,7 @@ export async function gradeEssay(args: {
   }
   const parsed: EssayFeedback = feedback.data;
   if(hasUnsupportedClaim(parsed)) throw Error(reviewError);
+  if(unsupportedReference(parsed,support))throw Error(sourceConflict)
   return saveSecondAttempt({
     subject: args.subject,
     topic: args.topic,

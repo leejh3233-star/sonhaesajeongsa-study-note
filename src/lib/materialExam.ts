@@ -4,9 +4,21 @@ import {answerMarks, firstAnswerKey} from "./answerKeys";
 import {firstLesson, secondLesson} from "./basicLessons";
 import {paperSolutions} from "./paperExamples";
 import {EXAM_QUESTIONS} from "./questions";
-import {checkVisits, reviewDate, ruleFor, statusFor, visitAnswer, type Ref} from "./verifiedRules";
+import {checkVisits, reviewDate, rulesFor, statusFor, visitAnswer, type Ref} from "./verifiedRules";
+import {paperDates} from "./answerContext";
+import {questionRef} from "../learn/amendments";
+import {worked} from "../learn/library";
+import {wording} from "../learn/wording";
 
-type PageExam = {label: string; body: string; context: string};
+export type RegisteredEntry = {
+  id: string;
+  q: Ref;
+  title: string;
+  pages: number[];
+  shared: number[];
+  details: string;
+};
+export type PageExam = {label: string; body: string; context: string; intro: string; items: RegisteredEntry[]};
 const byId = new Map(papers.map(p => [[p.subject, p.year, p.number].join("-"), p]));
 const stems = new Map(EXAM_QUESTIONS.map(q => [q.id, q.stem]));
 
@@ -68,11 +80,14 @@ export function pageExam(sheetId: string | undefined, page: number): PageExam | 
   const stage = kind === "1" ? 1 : 2;
   const year = Number(y);
   const label = "제" + (year - 1977) + "회(" + year + "년) " + stage + "차 " + subject + " · " + page + "쪽";
+  const items: RegisteredEntry[] = [];
   const body = [
     stage === 1 ? "보험개발원 확정답안과 대조했습니다. 아래 풀이는 앱에서 작성한 학습용 해설입니다."
       : "앱에서 만든 학습용 풀이입니다. 공식 모범답안과 채점 기준은 확인되지 않았습니다.",
-    "공통 개념에 든 예시는 문항과 조건이 다를 수 있습니다. 출제 당시 계약·사고 시점과 약관을 확인하세요.",
+    "시험에 나온 날짜와 약관을 먼저 확인하세요.",
   ];
+  const intro=body[0]
+  const more:string[][]=[];
   const context = [
     label + " 내장 기출 대조. 문항 번호별로만 참고하고 공통 예시의 수치를 대입하지 마세요.",
     "지문 속 계약·사고 시점과 당시 약관을 우선하고 후속 변경을 소급하지 마세요. 근거가 부족하면 판단을 보류하세요.",
@@ -90,7 +105,8 @@ export function pageExam(sheetId: string | undefined, page: number): PageExam | 
   sheet.items.forEach((areas, index) => {
     const pages = [...new Set(areas.filter(rect => copies.get(rect.join(",")) === 1).map(rect => rect[0]))];
     if (!pages.includes(page)) return;
-    const shared = [...new Set(areas.map(rect => rect[0]).filter(n => !pages.includes(n)))];
+    // 공통 유의사항과 문항이 같은 쪽에 있어도 본문과 구분해 알려 준다.
+    const shared = [...new Set(areas.filter(rect => (copies.get(rect.join(",")) ?? 0) > 1).map(rect => rect[0]))];
     const q: Ref = {stage, subject, year, number:index + 1};
     const item = stage === 1 ? first(q) : second(q);
     if (!item) return;
@@ -98,25 +114,42 @@ export function pageExam(sheetId: string | undefined, page: number): PageExam | 
     const number = q.number + "번";
     const partial = pages.length > 1 ? "문항 일부 · " + pages.join("·") + "쪽" : "";
     const common = shared.length && "공통 자료 · " + shared.join("·") + "쪽";
-    const rule = ruleFor(q);
-    const date = rule && [rule.title, rule.date, statusFor(rule)].join(" · ");
-    body.push([
+    const id=questionRef(q),row=worked[id]
+    const rules=rulesFor(q),dates=paperDates(id)
+    const times=rules.map(rule=>[rule.title,rule.date,statusFor(rule)].join(" · "))
+    const correct=row?.[7]?'바로잡은 표현 · '+row[7].replace(/\n/g,' '):''
+    const word=wording[id]?.note
+    const itemDates=dates.length?'문제 속 날짜 · '+dates.join(' / '):''
+    const detail=[
       number + " · " + item.title,
       partial && partial + "을 함께 보세요. 아래는 전체 문항 기준입니다.",
       common && common + "도 확인하세요.",
       ...item.lines,
-      rule && "적용 시점 주의 · " + date,
-      rule?.scope, rule?.change,
-      rule && reviewDate + " 대조 · " + rule.sources.map(([name]) => name).join(" / "),
-    ].filter(Boolean).join("\n"));
+      word,correct,itemDates,
+      ...rules.flatMap((r,i)=>["적용 시점 주의 · "+times[i],r.scope,r.change,(r.checked??reviewDate)+" 대조 · "+r.sources.map(([name])=>name).join(" / ")]),
+    ].filter(Boolean).join("\n");
+    body.push(detail);
+    items.push({q,id,title:item.title,pages,shared,details:detail});
     context.push([
       number,
       partial && partial + "에 걸침. 누락된 조건을 추정하지 말고 전체 결론은 보류하세요.",
-      common && common + "의 누락된 조건을 추정하지 마세요.",
+      common && common + (shared.every(n=>n===page) ? "의 조건도 함께 확인하세요." : "의 누락된 조건을 추정하지 마세요."),
       ...item.hint,
-      rule && "시점 주의 " + date + " · " + rule.scope,
+      times.length&&"시점 주의 "+times.join(" / "),
     ].filter(Boolean).join(" / "));
+    more.push([itemDates,word??'',...rules.map(r=>r.scope),!partial?correct:''].filter(Boolean))
   });
   if (!found) return;
-  return {label, body:body.join("\n\n"), context:context.join("\n")};
+  // 여러 문항이 있는 쪽도 번호와 주의사항을 먼저 담는다. 긴 보충문은 문장 중간에 자르지 않는다.
+  let size=context.join("\n").length
+  for(let i=0;i<Math.max(...more.map(items=>items.length));i++){
+    more.forEach((items,n)=>{
+      const s=items[i]?.replace(/\s+/g," ")
+      if(s&&size+s.length+3<2600){
+        context[n+3]+=" / "+s
+        size+=s.length+3
+      }
+    })
+  }
+  return {label, body:body.join("\n\n"), context:context.join("\n"), intro, items};
 }

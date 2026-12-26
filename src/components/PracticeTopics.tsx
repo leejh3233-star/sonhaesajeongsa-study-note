@@ -1,4 +1,6 @@
 
+import {EssayCoach} from '../learn/EssayCoach'
+
 export type PracticeTopic = {
   id: string;
   title: string;
@@ -94,6 +96,7 @@ export function PracticeTopics({
                   <li key={index}><b className="text-[var(--accent)]">{heading}</b><p>{sentence}</p></li>
                 ))}
               </ol>
+              <EssayCoach subject={label} title={t.title} short/>
               <p className="mt-3 rounded-xl p-3" style={{background:"color-mix(in srgb, var(--amber) 18%, transparent)"}}>
                 {t.trap ? <><b className="block">시험의 함정 · 이렇게 구별해요</b>{t.trap}</> : <><b>쉽게 생각하기</b> · {t.hint}</>}
               </p>

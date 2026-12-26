@@ -17,6 +17,26 @@ async function verify(data: ArrayBuffer, sha: string) {
   return data;
 }
 
+// 공개 시험지의 등록 해시로만 확인한다. 사용자가 학습 도구에 올린 자료와 분리한다.
+export async function checkSheet(sheet:Sheet,prepare=false):Promise<'ready'|'missing'|'failed'|'unsupported'>{
+  const {sha}=sheet
+  try{
+    if(localFile){
+      if(!document.getElementById('paper-'+sha)?.textContent)return 'missing'
+      await readBytes(sha)
+      return 'ready'
+    }
+    if(!('caches' in window))return 'unsupported'
+    const cache=await caches.open(cacheName)
+    if(prepare)await readBytes(sha)
+    // 저장 공간이 부족하면 읽기만 성공할 수 있으므로 캐시에서 다시 읽는다.
+    const hit=await cache.match(fileUrl(sha))
+    if(!hit)return prepare?'failed':'missing'
+    await verify(await hit.arrayBuffer(),sha)
+    return 'ready'
+  }catch{return 'failed'}
+}
+
 async function readBytes(sha: string, file?: File) {
   const key = fileUrl(sha);
   const cache = !localFile && "caches" in window ? await caches.open(cacheName).catch(()=>null) : null;

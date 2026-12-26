@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react'
 import {byId,searchGuide} from '../lib/plain'
+import {silence} from '../learn/Voice'
 import {PlainMeaning} from './PlainMeaning'
 import {label} from '../course'
 
@@ -8,8 +9,8 @@ export const contrasts = [
   fact:'우리 반은 이름표가 붙은 우산을 일단 그 이름의 주인 것으로 여겨요. 누가 빌려준 우산이라는 증거가 나오면 주인을 다시 확인해요.',
   ask:'이 규칙은 어느 쪽에 가까울까요?', answer:1, why:'다른 증거로 처음 판단을 바꿀 수 있기 때문이에요. 간주는 정해진 조건이 맞으면 규칙대로 취급해요.'},
  {title:'보험료와 보험금',keys:['boheomryo','boheomgeum'],names:['보험료','보험금'],
-  fact:'수아가 자전거 보험에 들며 5천 원을 냈어요. 나중에 자전거가 망가져 보험회사가 수아에게 3만 원을 보냈어요.',
-  ask:'수아가 처음 낸 5천 원을 뭐라고 할까요?',answer:0,why:'가입하면서 회사에 낸 5천 원이 보험료예요. 사고 뒤 회사에서 받은 3만 원은 보험금이에요.'},
+  fact:'수아가 자전거 보험에 들며 5,000원을 냈어요. 나중에 자전거가 망가져 보험회사가 수아에게 30,000원을 보냈어요.',
+  ask:'수아가 처음 낸 5,000원을 뭐라고 할까요?',answer:0,why:'가입하면서 회사에 낸 5,000원이 보험료예요. 사고 뒤 회사에서 받은 30,000원은 보험금이에요.'},
  {title:'계약자와 피보험자',keys:['boheom-gyeyakja','piboheomja'],names:['보험계약자','피보험자'],
   fact:'엄마가 보험회사와 계약을 맺었어요. 아이가 운동하다 다쳤을 때를 대비한 보험이에요. 할아버지가 이번 달 보험료를 대신 내 주셨어요.',
   ask:'이 보험에서 아이는 누구일까요?',answer:1,why:'아이의 몸을 기준으로 사고가 났는지 보니까 아이가 피보험자예요. 보험료를 누가 대신 내 줘도 계약을 맺은 사람은 엄마예요.'},
@@ -64,11 +65,11 @@ export function WordGuide(){
      <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" fill="none"><circle cx="10.5" cy="10.5" r="7.3"/><path d="M16 16l5 5"/></svg>
      <b>쉬운 말 ↔ 시험 표현</b><span>전 과정 {byId.size}장</span><strong aria-hidden="true">›</strong>
    </button>
-   <dialog className="wordGuide" aria-label="쉬운 용어 사전" ref={dialog}>
+   <dialog onClose={silence} className="wordGuide" aria-label="쉬운 용어 사전" ref={dialog}>
     <div className="guideTop">
      <div className="guideTitle"><h2>쉬운 말 ↔ 시험 표현</h2><button type="button" onClick={()=>dialog.current?.close()}>닫기</button></div>
      <div className="guideInput">
-       <input ref={input} aria-label="전 과정 용어 찾기" placeholder="용어, 생활 예시, 시험 문장 검색" maxLength={500} value={query} onChange={e=>update(e.currentTarget.value)}/>
+       <input ref={input} aria-label="전 과정 용어 찾기" placeholder="용어·예시 찾기" maxLength={500} value={query} onChange={e=>update(e.currentTarget.value)}/>
        {query&&<button type="button" onClick={()=>{update('');input.current?.focus()}} aria-label="검색 지우기">×</button>}
      </div>
      <div className="guideChips">
@@ -87,9 +88,12 @@ export function WordGuide(){
     </div>
     {word&&story===null&&<div className="guideNav">
      <button type="button" disabled={at===0} onClick={()=>move(at-1)}>‹ 이전</button>
-     <select aria-label="찾은 카드 선택" value={at} onChange={e=>move(Number(e.currentTarget.value))}>
-      {found.map((w,i)=><option key={w.key} value={i}>{i+1}/{found.length} · {w.term} ({label(w.subject)})</option>)}
-     </select>
+     <div className="guideSelect">
+      <span aria-hidden="true">{at+1} / {found.length}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9L12 15L18 9"/></svg></span>
+      <select aria-label="찾은 카드 선택" value={at} onChange={e=>move(Number(e.currentTarget.value))}>
+       {found.map((w,i)=><option key={w.key} value={i}>{i+1}/{found.length} · {w.term} ({label(w.subject)})</option>)}
+      </select>
+     </div>
      <button type="button" disabled={at===found.length-1} onClick={()=>move(at+1)}>다음 ›</button>
     </div>}
    </dialog>
