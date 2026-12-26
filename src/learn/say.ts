@@ -92,7 +92,8 @@ export function spoken(text:string){
   .replace(/(\d)조의(\d+)/g,(_,n,d)=>n+'조의 '+spokenNumber(d))
 
   .replace(/(\d)\s*(?:m²|㎡)/g,'$1제곱미터')
-  .replace(/(\d)\s*mm\b/g,'$1밀리미터')
+  .replace(/(\d|몇)\s*mg\b/g,'$1밀리그램')
+  .replace(/(\d|몇)\s*mm\b/g,'$1밀리미터')
   .replace(/(\d)\s*(?:kg\b|㎏)/gi,'$1킬로그램')
   .replace(/(\d)\s*(?:m\b|ｍ)/g,'$1미터')
   .replace(/(\d)\s*SDR\b/g,'$1 에스 디 알')

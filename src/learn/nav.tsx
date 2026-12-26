@@ -3,7 +3,7 @@ import {TRACK} from '../course'
 import type {StudyTab} from '../jobs'
 import {usePersistentState,isString} from '../persist'
 type Jump=(tab:StudyTab,scroll?:"restore"|"top",y?:number,align?:()=>number|undefined)=>void
-type Target={tab:StudyTab;page:string;y:number;track:string;fromBook:boolean;revealed?:boolean;listenY?:number;guideY?:number;change?:string;timing?:string;timingY?:number}
+type Target={tab:StudyTab;page:string;y:number;track:string;fromBook:boolean;revealed?:boolean;attempted?:boolean;listenY?:number;guideY?:number;change?:string;timing?:string;timingY?:number;exam?:string;examChild?:boolean}
 export const ReaderContext=createContext<{go:(page:string)=>void;step:(page:string)=>void;page:string;back:()=>void}>({go:()=>{},step:()=>{},page:'shelf',back:()=>{}})
 export const useReader=()=>useContext(ReaderContext)
 const currentY=()=>document.querySelector<HTMLElement>('[data-generated-space-root]')?.scrollTop??window.scrollY
@@ -16,7 +16,7 @@ function returnToGuide(y:number){
   dialog.querySelector('.guideBody')?.scrollTo(0,y)
  }))
 }
-const practice=(page:string)=>/^(paper|series|pattern|timing):/.test(page)
+const practice=(page:string)=>/^(paper|series|pattern|timing|archive|resolve):/.test(page)
 function timingLink(id:string){
  const nodes=document.querySelectorAll<HTMLElement>('[data-timing]')
  return [...nodes].find(n=>n.dataset.timing===id&&n.getClientRects().length)
@@ -29,7 +29,26 @@ function position(tab:StudyTab,page:string,to?:string):Target{
  const anchor=to?.startsWith('say:')&&root?.parentElement?.querySelector('.sn-quick>.sn-pocket-slim')
  return {tab,page,change,timing:trigger?.dataset.timing,timingY:trigger?.getBoundingClientRect().top,y:currentY(),track:TRACK,fromBook:!!history.state?.studyReader?.fromBook,
    guideY:activeGuide()?.querySelector('.guideBody')?.scrollTop,
-   revealed:!!root,listenY:anchor?anchor.getBoundingClientRect().top:undefined}
+   attempted:tab==='learn'&&attemptedHere(page),revealed:!!root,listenY:anchor?anchor.getBoundingClientRect().top:undefined}
+}
+// 새 풀이와 이어 풀기를 구분한다. 답 번호는 현재 방문 기록에 남기지 않는다.
+function attemptedHere(page:string){
+ const t:Target|undefined=history.state?.studyReader
+ return t?.track===TRACK&&t.tab==='learn'&&t.page===page&&t.attempted===true
+}
+export function useAttemptVisibility(page:string){
+ const fresh=/^(archive|resolve):/.test(page)
+ const [visible,show]=useState(()=>!fresh||attemptedHere(page))
+ function mark(value:boolean){
+  if(!fresh)return
+  try{
+   const t:Target|undefined=history.state?.studyReader
+   const current=t?.track===TRACK&&t.tab==='learn'&&t.page===page?t:position('learn',page)
+   history.replaceState({...history.state,studyReader:{...current,attempted:value}},'')
+  }catch{}
+  show(value)
+ }
+ return [visible,mark] as const
 }
 // 연습장에서 내비게이션으로 돌아온 경우에만 사용한다. 모의시험을 열 때는 답을 가린다.
 export function useAnswerPanel(readerPage?:string,initiallyOpen=false){
@@ -96,7 +115,7 @@ export function useJourney(tab:StudyTab,jump:Jump){
  }
  // 한 세트 안에서 다음 문제로 넘어가도 뒤로 가기는 연습을 시작한 자리로 간다.
  function step(next:string){
-   if(!page.startsWith('timing:')||!next.startsWith('timing:'))return
+   if(!['timing:','archive:'].some(key=>page.startsWith(key)&&next.startsWith(key)))return
    try{
      const entry={tab:'learn',page:next,y:0,track:TRACK,fromBook:!!history.state?.studyReader?.fromBook}
      history.replaceState({...history.state,studyReader:entry},'')
@@ -111,4 +130,40 @@ export function useJourney(tab:StudyTab,jump:Jump){
    setPage('shelf');jump('learn','top',0)
  }
  return {page,go,step,back}
+}
+
+// 기출 탭에서는 한 시험 안의 이동은 교체하고, 목록에서 시험을 열 때만 브라우저 이력에 한 칸 더한다.
+// 상위 useJourney가 스크롤을 복원하며 이 훅은 화면 종류와 문항만 바꾼다.
+export function useExamPath(onChange:(screen:string)=>void){
+ const {page}=useReader()
+ const latest=useRef(onChange)
+ latest.current=onChange
+ useEffect(()=>{
+  const pop=(e:PopStateEvent)=>{
+   const t:Target|undefined=e.state?.studyReader
+   if(t?.track===TRACK&&t.tab==='exam'&&typeof t.exam==='string')latest.current(t.exam)
+  }
+  window.addEventListener('popstate',pop)
+  return ()=>window.removeEventListener('popstate',pop)
+ },[])
+ function open(screen:string){
+  try{
+   const list:Target={...position('exam',page),exam:'',examChild:false,fromBook:false}
+   history.replaceState({...history.state,studyReader:list},'')
+   history.pushState({studyReader:{...list,y:0,exam:screen,examChild:true}},'')
+  }catch{}
+ }
+ function replace(screen:string){
+  try{
+   const t:Target|undefined=history.state?.studyReader
+   if(t?.tab==='exam'&&t.track===TRACK&&t.examChild)
+    history.replaceState({...history.state,studyReader:{...t,exam:screen,y:0}},'')
+  }catch{}
+ }
+ function close(){
+  const t:Target|undefined=history.state?.studyReader
+  if(t?.tab==='exam'&&t.track===TRACK&&t.examChild&&history.length>1){history.back();return true}
+  return false
+ }
+ return {open,replace,close}
 }

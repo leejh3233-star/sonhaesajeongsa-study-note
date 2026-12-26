@@ -1,3 +1,5 @@
+import {NextReview} from '../learn/NextReview'
+import {AnswerPlan} from '../learn/AnswerPlan'
 import {DemandCheck} from '../learn/DemandCheck'
 import {AnswerTools} from './AnswerTools'
 import {useAnswerPanel} from "../learn/nav";
@@ -42,7 +44,10 @@ export function SecondAnswer({paper, initiallyOpen=false,readerPage}: {paper:Pap
         <div className={muted}>{paper.year}년 · {paper.subject} {paper.number}번 · {paper.skill}</div>
         <h4 className="mt-1 font-black">{paper.topic}</h4>
       </div>
+      <p className="sn-small">비공식 학습용 답안 · 출제기관의 채점 기준은 확인되지 않았어요.</p>
       {checkCard}
+      <NextReview id={paper.id}/>
+      <AnswerPlan id={paper.id}/>
       {!solution && <SecondLesson paper={paper}/>}
       {solution && <div className="space-y-2 basicLesson" aria-label="기본 해설" data-kind="example">
         <div className="lessonLabel">기본 해설 · 키 없이 보기</div>

@@ -1,0 +1,60 @@
+/* 단원 본문, 회상 연습과 근거. 글자 크기와 색은 교재의 읽기 설정을 따른다. */
+.rc-page,.rc-review,.rc-text,.rc-issue,.rc-comment{min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+.rc-page{border-block:1px solid var(--border);margin:10px 0 18px}
+:root .sn-reader .rc-page>summary{font-size:var(--read-body);line-height:1.6;padding:12px 2px}
+.rc-page>summary span{color:var(--dim);font-size:max(15px,.88em);font-weight:600}
+.rc-text{font-size:var(--read-body);line-height:var(--read-line);padding:0 0 20px}
+.rc-text h3,.rc-text h4{font-weight:820;line-height:1.55}
+:root main .rc-text h4{font-size:calc(1px + var(--read-body));color:var(--text);margin:1.25em 0 .45em}
+:root main .rc-text :is(p,li,dd){font-size:var(--read-body);line-height:var(--read-line);max-inline-size:42em}
+.rc-text p+p{margin-top:.6em}
+.rc-label,.rc-review small{display:block;color:var(--dim);font-size:max(15px,.86em);line-height:1.65;font-weight:650}
+.rc-opening{padding:14px 0 4px}
+.rc-opening .rc-label{color:var(--accent);margin-bottom:.42em}
+.rc-text .rc-situation,.rc-memory{padding:10px 0 10px 14px;border-left:4px solid var(--accent);font-weight:730;margin:12px 0}
+.rc-text dl>div{margin-bottom:.75em}
+.rc-text :is(.rc-opening,table,.rc-test,details){scroll-margin-block:68px 100px}
+.rc-text dt,.rc-text td>b,.rc-formula strong{color:var(--accent);font-weight:800}
+.rc-text table{table-layout:fixed;border-collapse:collapse;width:100%;margin:.6em 0}
+.rc-text table caption{font-size:max(15px,.87em);color:var(--dim);text-align:start;padding:0 0 8px}
+.rc-text :is(td,th){border:1px solid var(--border);padding:.55em;vertical-align:top;text-align:left}
+.rc-text th{font-weight:750;background:var(--surface2);min-width:0}
+.rc-text th:first-child{width:26%;word-break:normal}
+.rc-text td b{display:block;margin-bottom:.32em}
+.rc-right,.rc-wrong,.rc-caution{border-left:4px solid var(--sn-sea);padding:12px 14px;margin:14px 0;background:var(--surface2);border-radius:0 12px 12px 0}
+.rc-wrong,.rc-caution{border-color:var(--sn-red)}
+.rc-right>b,.rc-right>strong{color:var(--sn-sea)}
+.rc-wrong>b,.rc-caution>b{color:var(--sn-red)}
+.rc-example,.rc-test,.rc-formula{border-top:1px solid var(--border);margin-top:1.3em}
+.rc-path,.rc-formula ol{list-style:none;padding:0;margin:.7em 0}
+.rc-path{counter-reset:example}
+.rc-path li{position:relative;padding-left:2.05em;padding-block:.2em}
+.rc-path li:before{position:absolute;inset-inline-start:0;top:.48em;counter-increment:example;content:counter(example);width:1.55em;text-align:center;background:var(--surface2);color:var(--accent);font-weight:800;line-height:1.55em;border-radius:50%;font-size:.91em}
+.rc-result{margin-top:.55em}
+.rc-result>b,.rc-formula strong,.rc-formula b{display:block;font-weight:800}
+.rc-formula li{padding:14px 0;border-bottom:1px dashed var(--border)}
+.rc-formula strong{background:var(--surface2);padding:9px 12px;line-height:1.65;margin-top:8px}
+.rc-pick{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.rc-pick button{flex:1 0 7em;max-width:100%;padding:.6em;background:var(--surface2);border-radius:12px;font-size:inherit;line-height:1.55;font-weight:700}
+.rc-pick button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
+.rc-blank{display:inline-block;max-width:100%;border-bottom:2px solid var(--accent);padding:0 .5em}
+@media(max-width:540px){
+ .rc-text table thead{display:none}
+ .rc-text table caption{display:block;width:100%}
+ .rc-text :is(table,tbody,tr,td,th:first-child){display:block;width:100%}
+ .rc-text tr+tr{margin-top:.7em}
+ .rc-text th:first-child{background:var(--surface2);border-bottom:none}
+}
+@media(min-width:780px){.rc-text{max-width:42em;margin-inline:auto}}
+
+.rc-review{border-top:1px solid var(--border);padding-top:13px;margin-top:12px;font-size:var(--read-body);line-height:var(--read-line);color:var(--text)}
+.rc-review summary,.rc-review :is(button,a){cursor:pointer;color:var(--accent);font-size:max(16px,.94em);min-height:44px;font-weight:750;padding-block:10px}
+.rc-review a{display:block;text-decoration:underline;text-underline-offset:4px}
+.rc-review li,.rc-review p{margin-block:6px}
+.rc-review ul{list-style:disc;padding-left:1.2em}
+.rc-review .rc-warning{color:var(--sn-red);font-weight:700}
+.rc-issue{border-top:1px solid var(--border)}
+.rc-issue label{display:block;margin:10px 0}
+:root main .rc-issue :is(textarea,select){width:100%;min-width:0;display:block;padding:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;line-height:1.65;font-size:var(--read-body);margin-block:5px}
+.rc-issue-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rc-issue-actions button{background:var(--surface2);border-radius:10px;padding:10px 12px}

@@ -1,0 +1,20 @@
+.vb{min-width:0;overflow-wrap:anywhere;word-break:keep-all;border:1px solid var(--border);border-radius:var(--radius);margin-block:14px}
+.sn-reader .vb>summary{font-size:var(--read-body);padding:14px 12px;line-height:1.6;cursor:pointer}
+.vb-open{scroll-margin-top:66px;margin-inline:auto;max-inline-size:620px;padding:2px 14px 18px}
+.sn-reader .vb-open label{display:block;font-weight:650;font-size:max(15px,.85em);color:var(--dim)}
+.sn-reader .vb-open select{display:block;width:100%;height:auto;min-height:48px;max-width:100%;font-size:var(--read-body);border-radius:10px;padding:8px;background:var(--surface2);color:var(--text);margin:6px 0 12px}
+.vb-picture{position:relative;aspect-ratio:360/234;border-radius:12px;max-width:500px;margin:0 auto;background:#f6faff;background-image:radial-gradient(#cbdceb 1px,transparent 1px);background-size:14px 14px}
+.vb-picture svg{width:100%;display:block}
+.sn-reader .vb-picture button{display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;min-height:44px;min-width:44px;color:#183554;border-radius:50%;border:0;box-shadow:none;padding:0;background:none}
+.vb-picture button span{display:grid;place-items:center;font-size:18px;font-weight:850;width:31px;height:31px;border-radius:50%;background:white;border:2px solid #233b59;line-height:1.1}
+.vb-picture button[aria-pressed=true] span{background:#5031b4;color:white;box-shadow:0 0 0 4px #c8c0ec;border-color:white}
+.vb-parts{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.sn-reader .vb-parts button{flex:1 1 auto;min-height:46px;text-align:start;border:1px solid var(--border);padding:7px 10px;border-radius:10px;font-size:max(16px,.94em);font-weight:700;line-height:1.4;background:var(--surface2);color:var(--text)}
+.sn-reader .vb-parts button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.vb-detail{padding:12px 0}
+.sn-reader .vb-detail h4{font-size:calc(var(--read-body) + 2px);font-weight:850}
+.vb-detail dl>div{padding-block:9px;border-bottom:1px solid var(--border)}
+.sn-reader .vb-detail dt{font-size:max(15px,.91em);color:var(--accent);font-weight:800}
+.sn-reader .vb-detail dd{font-size:var(--read-body);line-height:var(--read-line);margin:3px 0}
+@media(max-width:450px){.vb-open{padding:0 10px 12px}.vb-parts{display:grid;grid-template-columns:1fr}}
+@media(max-width:355px){.vb-picture button span{font-size:16px;width:26px;height:26px}}

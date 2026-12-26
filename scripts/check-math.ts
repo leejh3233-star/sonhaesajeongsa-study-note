@@ -15,7 +15,7 @@ for(const [input,precision,out] of [
  assert.equal(scaledInteger(input,precision),out,input)
  if(out!==undefined)assert.equal(scaledInteger(groupAmount(input),precision),out)
 }
-for(const [s,t]of [['20mL','밀리리터'],['90dB','데시벨'],['2.1kWh','킬로와트시'],['6㎤','세제곱센티미터'],['15kg','킬로그램'],['몇 N','뉴턴'],['3.6V','볼트']])assert(spoken(s).includes(t),s)
+for(const [s,t]of [['20mL','밀리리터'],['몇 mm','밀리미터'],['180mg','밀리그램'],['몇 mg','밀리그램'],['90dB','데시벨'],['2.1kWh','킬로와트시'],['6㎤','세제곱센티미터'],['15kg','킬로그램'],['몇 N','뉴턴'],['3.6V','볼트']])assert(spoken(s).includes(t),s)
 assert.equal(groupAmount('0001200.01000009'),'1,200.01000009')
 const keys=mathSections.flatMap(group=>group.list)
 assert.deepEqual(keys.slice().sort(),Object.keys(lessons).sort())

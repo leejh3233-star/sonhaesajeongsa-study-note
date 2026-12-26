@@ -20,6 +20,7 @@ const pcNote={id:randomUUID(),createdAt:'2025-03-21T01:00:00.000Z',kind:'pdf',
 const phoneNote={id:randomUUID(),createdAt:'2025-03-21T02:00:00.000Z',kind:'photo',
   subject:'손해사정이론',title:'자기부담금 복습',body:'정액공제 후에는 남은 손해액과 한도를 비교합니다.'}
 const progressRows=[{termKey:'cheongyak',status:'know',correct:1,wrong:0}]
+const trainingNames=['공통:study:first:38-보험업법-1','신체:study:essay:신체-의학이론-49-5','공통:study:mocks','공통:study:due:38-보험업법-1']
 const draftText='휴대폰에서 기록한 연습용 약술 답안'
 const day='2025-03-21'
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
@@ -75,7 +76,7 @@ function mockRequests(device){
       const body=request.postDataJSON()
       const data=Array.isArray(body)?body[0]:body
       assert.equal(typeof data.body,'string')
-      assert(!/ai-settings|store:passages|access_token|refresh_token/.test(data.body),'기기 전용 항목이 동기화 본문에 포함됨')
+      assert(!/ai-settings|store:passages|access_token|refresh_token|errata:local:|exam:shown|exam:quiet/.test(data.body),'기기 전용 항목이 동기화 본문에 포함됨')
       if(method==='POST'){
         assert.equal(data.user_id,user.id)
         if(row)return send({code:'23505'},409)
@@ -114,6 +115,16 @@ async function device(browser,name,width){
     localStorage.setItem('sonhae-study:v2:공통:store:passages',JSON.stringify([{text:photoCanary}]))
     localStorage.setItem(historyKey,JSON.stringify([note]))
     localStorage.setItem(mobile?draft:progress,JSON.stringify(mobile?draftText:progressRows))
+    const prefix='sonhae-study:v2:'
+    const at=1750000000000+Number(mobile)
+    const id=mobile?'mock-phone':'mock-office'
+    localStorage.setItem(prefix+'공통:exam:shown','"49-보험업법-1"')
+    localStorage.setItem(prefix+'공통:exam:quiet','true')
+    localStorage.setItem(prefix+'공통:errata:local:B1',JSON.stringify(photoCanary))
+    localStorage.setItem(prefix+'공통:study:first:38-보험업법-1',JSON.stringify([{at,id,mode:'reader',pick:mobile?1:3}]))
+    localStorage.setItem(prefix+'신체:study:essay:신체-의학이론-49-5',JSON.stringify([{at,id,mode:'exam',text:'두 기기 예시 '+id,elapsed:86,limit:180,marks:mobile?'222x22':'112x02',done:true}]))
+    localStorage.setItem(prefix+'공통:study:mocks',JSON.stringify([{id,at,round:38,answers:(mobile?'3':'2').repeat(120),firstEnd:at+5000,secondStart:at+7000,end:at+9000}]))
+    if(!mobile)localStorage.setItem(prefix+'공통:study:due:38-보험업법-1',JSON.stringify({day:20001,at}))
     const book='sonhae-study:v2:공통:book:'
     if(mobile){
       localStorage.setItem(book+'pick:40-보험업법-10','3')
@@ -244,6 +255,35 @@ async function conflict(writer,reader,preferLocal){
   await records(writer,[7,11])
   await records(reader,[7,11])
 }
+async function checkTraining(p,changed=false){
+ const [tries,essay,mocks,due]=await p.evaluate(names=>names.map(name=>JSON.parse(localStorage.getItem('sonhae-study:v2:'+name))),trainingNames)
+ for(const rows of [tries,essay,mocks])assert.deepEqual(rows.map(a=>a.id).sort(),['mock-office','mock-phone'])
+ assert.deepEqual(tries.map(x=>x.pick).sort(),[1,3])
+ assert.equal(essay.find(a=>a.id==='mock-office').marks,changed?'222x12':'112x02')
+ assert.equal(essay.find(a=>a.id==='mock-phone').marks,'222x22')
+ assert.deepEqual(mocks.map(a=>a.answers).sort(),['2'.repeat(120),'3'.repeat(120)])
+ assert.equal(due.day,20001)
+}
+async function markConflict(pc,phone){
+ const change=(p,marks)=>p.evaluate(([key,marks])=>{
+  const rows=JSON.parse(localStorage.getItem(key))
+  rows.find(a=>a.id==='mock-office').marks=marks
+  localStorage.setItem(key,JSON.stringify(rows))
+ },['sonhae-study:v2:'+trainingNames[1],marks])
+ const latest=row.revision
+ await change(pc,'222x12')
+ await change(phone,'000x02')
+ await sync(pc);await waitForRevision(latest+1);await ready(pc)
+ await sync(phone)
+ const select=button(phone,'서버 기록 선택')
+ await select.waitFor()
+ assert.match(await phone.locator('.link-issue').innerText(),/2차 제출 답안과 자기채점/)
+ assert.equal(row.revision,latest+1)
+ await select.click()
+ await ready(phone)
+ await checkTraining(phone,true)
+ await checkTraining(pc,true)
+}
 async function records(p,minutes){
   await p.waitForFunction(({key,n})=>JSON.parse(localStorage.getItem(key)||'[]').length===n,{key,n:minutes.length})
   const data=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
@@ -297,6 +337,11 @@ async function refuseDamagedRecord(p){
   const mixed=JSON.parse(current.body),extra=JSON.parse(current.body)
   const over=JSON.parse(current.body),misplaced=JSON.parse(current.body),invalidMark=JSON.parse(current.body)
   const invalidPairs=[
+   ['공통','study:first:38-보험업법-2',[{at:3500,id:'sample-bad',mode:'reader',pick:5}]],
+   ['공통','study:essay:38-보험업법-1',[]],
+   ['신체','study:essay:신체-의학이론-49-1',[{at:3500,id:'sample-bad',mode:'reader',text:'뒤섞임',elapsed:86,limit:87,marks:'-11x22',done:true}]],
+   ['신체','study:mocks',[]],
+   ['공통','study:due:38-보험업법-2',{at:2000,day:-1}],
    ['차량','book:condition:V4','1200000'],
    ['신체','book:condition:V4','12100000'],
    ['공통','book:condition:B8','1122'],
@@ -399,6 +444,8 @@ async function run(){
       assert.deepEqual(book[4].sort(),['37-보험업법-1','40-보험업법-10'])
       assert.equal(await p.evaluate(()=>localStorage.getItem('sonhae-study:v2:신체:second:draft:med-t01')),'"관절 범위"')
     }
+    await checkTraining(pc)
+    await checkTraining(phone)
     await checkReload(pc)
     await checkReload(phone)
     await checkNotes(pc,[pcNote,phoneNote])
@@ -416,13 +463,16 @@ async function run(){
     await ready(pc)
     await conflict(phone,pc,false)
     await conflict(pc,phone,true)
+    await markConflict(pc,phone)
     await checkNotes(pc,[pcNote])
     await checkNotes(phone,[pcNote])
     await button(pc,'연결 해제').click()
     await pc.locator('#sync-email').waitFor()
     await records(pc,[7,11])
     assert(await pc.evaluate(()=>!localStorage.getItem('sonhae:study221-linked')&&!localStorage.getItem('sonhae:study221-auth')))
+    await checkTraining(pc,true)
     await refuseDamagedRecord(phone)
+    await checkTraining(phone,true)
     for(const device of ['PC','mobile']){
       for(const endpoint of ['POST /auth/v1/otp','POST /auth/v1/verify','GET /rest/v1/note_sync_v1'])
         assert(events.some(([name,path])=>name===device&&path===endpoint),device+' '+endpoint)
@@ -430,7 +480,7 @@ async function run(){
     assert(events.some(([,path])=>path==='PATCH /rest/v1/note_sync_v1'))
     assert(events.some(([,path])=>path==='POST /auth/v1/logout'))
     assert.deepEqual(failures,[])
-    console.log('PASS 모의 이메일 인증, PC ↔ 모바일, 시간 7분 + 11분, AI 풀이 UUID 병합·선택 삭제 전달, 오프라인·재접속·연결 해제, 변경 재비교와 충돌 양방향 선택, 기기 전용 데이터 제외, 손상·구버전 기록 거부')
+    console.log('PASS 모의 이메일 인증, PC ↔ 모바일, 시간 7분 + 11분, 기출 재도전·자기채점·모의·복습일 병합과 동일 제출 충돌 선택, AI 풀이 UUID 병합·선택 삭제 전달, 오프라인·재접속·연결 해제, 변경 재비교와 충돌 양방향 선택, 기기 전용 데이터 제외, 손상·구버전 기록 거부')
   }catch(e){console.error(failures,events);throw e}
   finally{await browser.close()}
 }

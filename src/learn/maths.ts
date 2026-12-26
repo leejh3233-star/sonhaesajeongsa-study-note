@@ -1,3 +1,4 @@
+import {appliedMath,extraSections} from './appliedMath'
 import {propertyMath} from './propertyMath'
 import {firstMath} from './firstMath'
 import {carMath} from './carMath'
@@ -121,7 +122,8 @@ export const lessons:Record<string,Exercise>={
  ...firstMath,
  ...carMath,
  ...bodyMath,
- ...marineMath
+ ...marineMath,
+ ...appliedMath
 }
 function topics(table:Record<string,Exercise>,from:string,until?:string){
  const list=Object.keys(table)
@@ -146,11 +148,11 @@ export const mathSections:{name:string;track?:string;list:string[]}[]=[
  {name:'자동차 대인배상',track:'신체',list:topics(bodyMath,'mA2')},
  {name:'해상보험',track:'재물',list:Object.keys(marineMath)},
  {name:'화재 · 가치와 지급액',track:'재물',list:topics(propertyMath,'mF8','mF24')},
- {name:'책임 · 공사와 휴업',track:'재물',list:topics(propertyMath,'mF24')}
+ {name:'책임 · 공사와 휴업',track:'재물',list:topics(propertyMath,'mF24')},
+ ...extraSections
 ]
 export function relatedMath(id:string){
  const map:Record<string,string>={B5:'percent',B6:'unit',C7:'prorate',C9:'share',R3:'expected',R5:'fraction',R6:'loss',R7:'share',R10:'interest',W1:'fault',W2:'percent',W3:'percent',W6:'share',D6:'share',D8:'percent',A2:'percent',A3:'interest',A4:'percent',A5:'fault',K6:'breakEven',K7:'depreciation',K11:'expected',S1:'share',S13:'share',S21:'mS16',S37:'share',S46:'percent',S49:'percent',F2:'percent',F5:'prorate',V1:'time',V3:'percent',V4:'loss',V6:'vat',V9:'time'}
  if(Object.hasOwn(lessons,'m'+id))return 'm'+id
- if(id==='K38')return 'interest'
  return map[id]
 }

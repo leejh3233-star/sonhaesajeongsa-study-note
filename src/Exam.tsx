@@ -1,5 +1,10 @@
+import {NextReview} from './learn/NextReview'
+import {ArchiveEntry} from './learn/FirstArchive'
+import './components/quietExam.css'
+import {useExamPath} from './learn/nav'
+import {recordPick} from './learn/attempts'
 import {AnswerText} from "./components/AnswerText"
-import {answerLabel, ChoiceGuide, TrapNotes} from "./components/ChoiceGuide"
+import {answerLabel, choiceGuide, ChoiceGuide, TrapNotes} from "./components/ChoiceGuide"
 import {markedLabel,pickLabel,statementLabel} from './learn/ChoiceReview'
 import {FirstLesson} from "./components/BasicLesson"
 import {PlainMeaning} from "./components/PlainMeaning"
@@ -18,7 +23,6 @@ import {
   isFiniteNumber,
   isNullableString,
   isOneOf,
-  scrollPageToTop,
   usePersistentState,
 } from "./persist";
 
@@ -111,7 +115,7 @@ function highlight(text: string, words: string[]): ReactNode {
     usable.includes(chunk) ? (
       <mark
         key={i}
-        className="rounded px-0.5 font-bold text-inherit"
+        className="rounded text-inherit"
         style={{
           background: "color-mix(in srgb, var(--amber) 45%, transparent)",
         }}
@@ -170,6 +174,17 @@ export function Exam({
     null,
     isNullableString,
   );
+  const questionTop=useRef<HTMLDivElement>(null)
+  const [quiet,setQuiet]=usePersistentState("exam:quiet",false,isBoolean)
+  const [spot,setSpot]=useState<{id:string;term:string}>()
+  const [showAI,setShowAI]=useState(false)
+  const [shown,reveal]=usePersistentState<string|null>("exam:shown",null,isNullableString)
+  const path=useExamPath(screen=>{
+    setTesting(screen==='sheet')
+    setQuiet(screen==='reading')
+    setSpot(undefined)
+    setShowAI(false)
+  })
   const [pickedMap, setPickedMap] = useState<Record<string, number>>({});
   const [breakdowns, setBreakdowns] = useState<Record<string, Breakdown>>({});
   // 분해 중인 문제들. 문제마다 따로 표시해서, 한 문제가 분석 중이어도
@@ -201,6 +216,7 @@ export function Exam({
     mutationFn: (args: { questionId: string; picked: number }) =>
       api.recordExamAnswer(args),
     onSuccess: ({ correct }, { questionId, picked }) => {
+      if(!recordPick(questionId,picked,'quiz'))onNotice("반복 횟수를 기록하지 못했어요. 저장 공간을 확인해 주세요.");
       queryClient.setQueryData<ExamData>(["exam"], old => old && ({
         ...old,
         questions: old.questions.map(q => q.id === questionId
@@ -378,30 +394,69 @@ export function Exam({
   const correctCount = solved.filter((q) => correctOf(q)).length;
 
   const choose = (q: Question, picked: number) => {
-    if (ungradedLabel(q.id)) return;
+    if (ungradedLabel(q.id)||(pickedOf(q)===picked&&(!quiet||shown===q.id))) return;
+    if(quiet)reveal(q.id)
+    setSpot(undefined)
     setCurrentId(q.id);
     setPickedMap((prev) => ({ ...prev, [q.id]: picked }));
     record.mutate({ questionId: q.id, picked });
   };
 
+  function focusQuestion(){
+    requestAnimationFrame(()=>{
+      questionTop.current?.scrollIntoView({block:"start",behavior:"instant"})
+      questionTop.current?.focus({preventScroll:true})
+    })
+  }
+  function toggleQuiet(next:boolean){
+    if(!next&&path.close())return
+    if(next){path.open('reading');reveal(null);setShowAI(false)}
+    setQuiet(next)
+    setSpot(undefined)
+    if(next)focusQuestion()
+    else requestAnimationFrame(()=>document.querySelector('.first-picker')?.scrollIntoView({block:'start'}))
+  }
+  useEffect(()=>{setSpot(undefined);setShowAI(false)},[current?.id])
   const move = (dir: 1 | -1) => {
     if (!filtered.length) return;
+    reveal(null)
+    if(filtered.length===1){
+      if(quiet&&path.close())return
+      setCurrentId(null)
+      setQuiet(false)
+      requestAnimationFrame(()=>document.querySelector('.first-picker [aria-label="풀이 상태 고르기"]')?.scrollIntoView({block:'start'}))
+      return
+    }
     const next =
       filtered[(currentIndex + dir + filtered.length) % filtered.length];
     if (next) {
-      setCurrentId(filtered.length === 1 ? null : next.id);
+      setCurrentId(next.id);
       setOpenTermKey(null);
-      scrollPageToTop();
+      focusQuestion();
     }
   };
 
-  if (testing) return <FirstSession running onRun={setTesting} />;
+  function openPaper(next:boolean){
+    if(!next&&path.close())return
+    if(next)path.open('sheet')
+    setTesting(next)
+    if(!next)requestAnimationFrame(()=>document.querySelector('[aria-label="1차 시험 선택"]')?.scrollIntoView({block:'start'}))
+  }
+  if (testing) return <FirstSession running onRun={openPaper} />;
   const start = (
     <>
       <h2 className="text-xl font-black">공통 1차 기출</h2>
-      <FirstSession running={false} onRun={setTesting} />
+      {current&&<div className="qe-quick">
+        <span>제{current.round}회 {current.subject} · {current.no}번</span>
+        <button type="button" onClick={()=>toggleQuiet(true)}>바로 풀기 ›</button>
+      </div>}
+      <ArchiveEntry/>
+      <FirstSession running={false} onRun={openPaper} />
       <FirstPapers />
-      <h3 className="mt-6 text-lg font-black">한 문제씩 정답 확인</h3>
+      <div className="qe-recent">
+        <h3 className="text-lg font-black">한 문제씩 정답 확인</h3>
+
+      </div>
     </>
   );
   if (exam.isPending) {
@@ -435,20 +490,27 @@ export function Exam({
         .map((k) => termByKey.get(k))
         .filter((t): t is ExamTerm => Boolean(t))
     : [];
-  const highlightWords = currentTerms.map(
-    (t) => t.term.split(" (")[0] ?? t.term,
-  );
-  const currentPicked = current ? pickedOf(current) : null;
+  // 문제를 처음 읽을 때는 표시하지 않는다. 한 단어를 직접 지정했을 때만 해당 문항에 표시한다.
+  const term=currentTerms.find(t=>t.key===openTermKey)
+  const termName=term?.term.split(" (")[0]
+  const canFind=termName&&current&&[current.stem,current.passage,...current.choices].some(t=>t?.includes(termName))
+  const highlightWords=termName&&spot&&current?.id===spot.id&&spot.term===termName?[termName]:[]
+  const focused=!!current&&quiet
+  const masked=focused&&current?.id!==shown
+  const saved=current?pickedOf(current):null
+  const currentPicked=masked?null:saved;
   const currentCorrect = current ? correctOf(current) : null;
   const ungraded = current && ungradedLabel(current.id);
-  const currentBreakdown = current && !ungraded ? breakdowns[current.id] : undefined;
+  const storedBreakdown=current&&!ungraded?breakdowns[current.id]:undefined
+  const currentBreakdown = !focused||showAI?storedBreakdown:undefined;
   const review = current && ruleFor({stage:1,year:current.round+1977,subject:current.subject,number:current.no});
 
   return (
     <section aria-label="기출 분해" className="mt-6">
+      {!focused&&<div className="first-picker">
       {start}
       <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-        제48·49회 {questions.length}문항을 연습해요. 표시된 단어를 누르면 쉬운 뜻을 볼 수 있어요. 시험 답안은 별도로 저장돼요.
+        제48·49회 {questions.length}문항 · 아래에서 바로 풀고 해설을 확인해요. 시험 답안과 따로 저장돼요.
       </p>
 
       <div className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
@@ -594,6 +656,7 @@ export function Exam({
         ))}
       </div>
 
+      </div>}
       {!current ? (
         <p className="mt-6 rounded-[var(--radius)] bg-[var(--surface)] p-8 text-center text-[var(--dim)] shadow-sm">
           {keyword
@@ -606,89 +669,31 @@ export function Exam({
         </p>
       ) : (
         <>
-          <div className="mt-4 flex items-center justify-between text-sm font-bold text-[var(--dim)]">
-            <span>
-              {currentIndex + 1} / {filtered.length}문제
-            </span>
-            <span>
-              제{current.round}회 {current.subject} {current.no}번
-              {!ungraded && current.attempts > 0 && ` · ${current.attempts}번 풀어 봄`}
-            </span>
+          <div className="qe-top" tabIndex={-1} ref={questionTop}>
+            <span>제{current.round}회 {current.subject} <b>{current.no}번</b></span>
+            {highlightWords.length>0&&<button type="button" onClick={()=>setSpot(undefined)}>표시 끄기</button>}
+            <button type="button" onClick={()=>toggleQuiet(!focused)} aria-pressed={focused}>
+              {focused?'‹ 문제 목록':'문제만 보기'}
+            </button>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--border)]">
-            <div
-              className="h-full rounded-full bg-[var(--accent)] transition-all"
-              style={{
-                width: `${((currentIndex + 1) / filtered.length) * 100}%`,
-              }}
-            />
+          <div className="qe-line" role="progressbar" aria-label="문제 순서" aria-valuemin={1} aria-valuemax={filtered.length} aria-valuenow={currentIndex+1}>
+            <i style={{width:(currentIndex+1)/filtered.length*100+'%'}}/>
           </div>
-
-          <article className="mt-3 rounded-[20px] bg-[var(--surface)] p-5 shadow-md">
+          <article className="qe-paper" data-exam-question={current.id}>
             {ungraded && <p className="mb-2 text-sm font-black text-[var(--accent)]">{ungraded}</p>}
-            <p className="text-lg font-black leading-[1.8]">
+            <p className="qe-stem">
               {highlight(current.stem, highlightWords)}
             </p>
-            {!ungraded && <ChoiceGuide stem={current.stem}/>}
             {isAllAccepted(current.id) && <p className="mt-2">이 문제는 어떤 번호를 골라도 정답으로 인정됐어요. 아래에서 계산 방법을 살펴보세요.</p>}
             {isConceptPractice(current.id) && <p className="mt-2">정답표에는 ①로 적혀 있어요. 표의 확률을 모두 더하면 1.1이라서 점수에 넣지 않고 계산 방법만 연습해요.</p>}
             {current.passage && <Passage q={current} words={highlightWords} />}
 
-            {currentTerms.length > 0 && (
-              <div className="mt-4">
-                <p className="text-sm font-black text-[var(--dim)]">
-                  이 문제의 단어 필기 (눌러서 쉬운 뜻 보기)
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {currentTerms.map((t) => (
-                    <button
-                      key={t.key}
-                      type="button"
-                      aria-pressed={openTermKey === t.key}
-                      onClick={() =>
-                        setOpenTermKey(openTermKey === t.key ? null : t.key)
-                      }
-                      className={`rounded-full px-3 py-1.5 text-sm font-black ${
-                        openTermKey === t.key
-                          ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                          : "text-[var(--text)]"
-                      }`}
-                      style={
-                        openTermKey === t.key
-                          ? undefined
-                          : {
-                              background:
-                                "color-mix(in srgb, var(--amber) 40%, transparent)",
-                            }
-                      }
-                    >
-                      {t.term.split(" (")[0]}
-                    </button>
-                  ))}
-                </div>
-                {openTermKey && termByKey.get(openTermKey) && (
-                  <div className="mt-2 rounded-2xl bg-[var(--surface2)] px-4 py-3">
-                    <p className="font-black">
-                      {termByKey.get(openTermKey)?.term}
-                      {statByKey.get(openTermKey) && (
-                        <span className="ml-2 text-sm font-bold text-[var(--dim)]">
-                          기출 240문제에 {statByKey.get(openTermKey)?.count}번
-                          나왔어요
-                        </span>
-                      )}
-                    </p>
-                    <PlainMeaning term={termByKey.get(openTermKey)!}/>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-4 grid gap-2">
+            <div className="qe-choices">
               {current.choices.map((choice, i) => {
                 const n = i + 1;
                 if (ungraded) {
                   return (
-                    <div key={n} className="rounded-2xl bg-[var(--surface2)] px-4 py-3.5 font-bold leading-[1.8]">
+                    <div key={n} className="qe-option">
                       <span className="mr-2 font-black">{LABELS[i]}</span>
                       {highlight(choice, highlightWords)}
                     </div>
@@ -697,30 +702,54 @@ export function Exam({
                 const isAnswer = current.answers.includes(n);
                 const isPicked = currentPicked === n;
                 const answered = currentPicked !== null;
-                let cls = "bg-[var(--surface2)]";
-                if (answered && isAnswer)
-                  cls = "bg-[var(--tint)] ring-2 ring-inset ring-[var(--accent)]";
-                else if (answered && isPicked)
-                  cls = "bg-[var(--surface2)] ring-2 ring-inset ring-[var(--coral)]";
-                else if (answered) cls = "bg-[var(--surface2)]";
                 return (
                   <button
                     key={n}
                     type="button"
                     aria-label={`보기 ${n}번 고르기`}
+                    aria-describedby={`qe-description-${n}`}
                     aria-pressed={isPicked}
                     onClick={() => choose(current, n)}
-                    className={`rounded-2xl px-4 py-3.5 text-left font-bold leading-[1.8] ${cls}`}
+                    data-result={answered&&isAnswer?'right':answered&&isPicked?'wrong':undefined}
+                    className="qe-option"
                   >
                     <span className="mr-2 font-black">{LABELS[i]}</span>
-                    {highlight(choice, highlightWords)}
+                    <span id={`qe-description-${n}`}>{highlight(choice, highlightWords)}
                     {answered && isAnswer && <b className="mt-2 block text-[var(--accent)]">{isPicked && "내 답 · "}{markedLabel(current.id,answerLabel(current.stem))}</b>}
-                    {answered && isPicked && !isAnswer && <b className="mt-2 block">내 답 · {pickLabel(current.id,currentPicked)}</b>}
+                    {answered && isPicked && !isAnswer && <b className="mt-2 block">내 답 · {pickLabel(current.id,currentPicked)}</b>}</span>
                   </button>
                 );
               })}
             </div>
 
+            <div className="qe-nav">
+              <button type="button" onClick={()=>move(-1)}>← 이전 문제</button>
+              <button type="button" onClick={()=>move(1)}>다음 문제 →</button>
+            </div>
+            {masked&&saved!==null&&<button className="qe-more" type="button" onClick={()=>reveal(current.id)}>지난 답과 해설 보기</button>}
+            {(currentTerms.length>0||(!ungraded&&choiceGuide(current.stem)))&&<details
+              key={current.id} className="qe-help" onToggle={e=>{if(!e.currentTarget.open)setSpot(undefined)}}>
+              <summary>{currentTerms.length?'용어 뜻':''}{!ungraded&&choiceGuide(current.stem)?(currentTerms.length?' · ':'')+'풀이 힌트':''}</summary>
+              {!!currentTerms.length&&<div>
+                <label>궁금한 용어
+                  <select value={term?.key||''} onChange={e=>{setSpot(undefined);setOpenTermKey(e.currentTarget.value||null)}}>
+                    <option value="">선택해 주세요</option>
+                    {currentTerms.map(t=><option key={t.key} value={t.key}>{t.term}</option>)}
+                  </select>
+                </label>
+                {term&&<>
+                  <b>{term.term}</b>
+                  <PlainMeaning term={term}/>
+                  {canFind&&<button type="button" aria-pressed={!!highlightWords.length} onClick={()=>{
+                    if(highlightWords.length){setSpot(undefined);return}
+                    setSpot({id:current.id,term:termName})
+                    focusQuestion()
+                  }}>{highlightWords.length?'단어 표시 끄기':'이 단어만 문제에 표시'}</button>}
+                  {statByKey.get(term.key)&&<p className="sn-small">최근 {questions.length}문제에서 {statByKey.get(term.key)?.count}번 나왔어요.</p>}
+                </>}
+              </div>}
+              {!ungraded&&<ChoiceGuide stem={current.stem}/>}
+            </details>}
             {(isConceptPractice(current.id) || (currentPicked !== null && current.id==="49-보험계약법-40")) && <ConceptNote id={current.id} />}
             {currentPicked !== null && correctionNotes[current.id] && <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 leading-relaxed">
               <b>확정답안 대조 · 학습 메모</b><p>{correctionNotes[current.id][0]}</p>
@@ -741,9 +770,11 @@ export function Exam({
             {currentPicked !== null && !matchesStatus(status, currentCorrect) && (
               <p className="mt-2 text-sm text-[var(--dim)]">방금 푼 문제의 해설이에요. 다른 문제로 이동하면 이 문항은 목록에서 빠져요.</p>
             )}
+            {currentPicked!==null&&<NextReview key={current.id} id={current.id}/>}
             {(ungraded || currentPicked!==null || currentBreakdown) && <FirstLesson id={current.id} picked={currentPicked??undefined} />}
             {review && (currentBreakdown || currentPicked!==null) && <RuleNote note={review}/>}
-            {!ungraded && <section aria-label="문항별 AI 분해" className="aiExtra">
+            {!ungraded&&focused&&!pendingIds.has(current.id)&&<button className="qe-more" type="button" aria-expanded={showAI} onClick={()=>setShowAI(!showAI)}>{showAI?'추가 풀이 접기':storedBreakdown?'저장된 AI 풀이 보기':'AI 추가 풀이 열기'}</button>}
+            {!ungraded && (!focused||showAI||currentBreakdown||pendingIds.has(current.id)) && <section aria-label="문항별 AI 분해" className="aiExtra">
               <h3 className="aiTitle">AI 추가 풀이 · 쉬운 말로 분해</h3>
               <p className="aiCaption">
                 {currentPicked === null && !currentBreakdown && "보기를 고르면 기본 해설이 표시돼요. "}
@@ -782,24 +813,11 @@ export function Exam({
             </section>}
           </article>
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => move(-1)}
-              className="rounded-2xl bg-[var(--surface)] py-3 font-bold shadow-sm"
-            >
-              ← 이전 문제
-            </button>
-            <button
-              type="button"
-              onClick={() => move(1)}
-              className="rounded-2xl bg-[var(--surface)] py-3 font-bold shadow-sm"
-            >
-              다음 문제 →
-            </button>
+          <div className="qe-end">
+            <span>{currentIndex+1} / {filtered.length}문제{!ungraded&&current.attempts>0?' · '+current.attempts+'번 풀어 봄':''}</span>
+            <button type="button" onClick={()=>move(1)}>다음으로 ›</button>
           </div>
-
-          <div
+          {!focused&&<div
             className="mt-4 flex flex-wrap gap-1.5"
             aria-label="문제 번호로 바로 가기"
           >
@@ -814,9 +832,9 @@ export function Exam({
                   onClick={() => {
                     setCurrentId(q.id);
                     setOpenTermKey(null);
-                    scrollPageToTop();
+                    focusQuestion();
                   }}
-                  className="relative grid h-10 w-10 place-items-center rounded-full text-sm font-black shadow-sm"
+                  className="relative grid h-11 w-11 place-items-center rounded-full text-sm font-black shadow-sm"
                   style={{
                     background:
                       q.id === current.id
@@ -845,11 +863,11 @@ export function Exam({
                 </button>
               );
             })}
-          </div>
+          </div>}
         </>
       )}
 
-      <p className="mt-6 text-xs leading-relaxed text-[var(--dim)]">
+      {!focused&&<><p className="mt-6 text-xs leading-relaxed text-[var(--dim)]">
         제48·49회 연습 결과예요.
       </p>
       <div className="mt-3">
@@ -883,7 +901,7 @@ export function Exam({
             기출 풀이 기록 초기화하기
           </button>
         )}
-      </div>
+      </div></>}
     </section>
   );
 }

@@ -94,3 +94,17 @@ export async function readPaper(
   const markers = paragraphs.filter(t => /^[①②③④]/.test(t)).map(t => t[0]);
   return markers.join("") === "①②③④" ? paragraphs : [];
 }
+
+// 검색 전용. 글자로 읽히지 않는 도형·기호는 경계로 남겨 서로 다른 단어가 합쳐지지 않게 한다.
+// 이 텍스트를 문제 표시나 정답 판정에 사용하지 않는다.
+export async function searchableLines(doc:PDFDocumentProxy,rects:number[][]){
+ const out:string[]=[]
+ for(const rect of rects){
+  const runs=await pageRuns(await doc.getPage(rect[0]))
+  for(const row of linesForRect(runs,rect)){
+   const line=row.text.replace(/[\uE000-\uF8FF\uFFFD\u0000-\u001F]/gu,' … ').trim()
+   if(line)out.push(line)
+  }
+ }
+ return out.join(' ')
+}

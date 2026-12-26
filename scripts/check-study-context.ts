@@ -98,7 +98,9 @@ for(const row of cases){
   }
 }
 // 검색 범위 변화 관찰용 수치다. 과목 표시를 찾은 횟수로 정답률을 평가하지 않는다.
-const names=ALL_TERMS.filter(t=>checked(t.term,t.subject).includes('['+t.subject+' ·')).length
+const missingNames=ALL_TERMS.filter(t=>!checked(t.term,t.subject).includes('['+t.subject+' ·'))
+assert.deepEqual(missingNames.map(t=>[t.subject,t.term,t.key]),[],'과목별로 검색되지 않는 표제어')
+const names=ALL_TERMS.length-missingNames.length
 assert.equal(names,ALL_TERMS.length,'과목·표제어가 같은 단독 질문은 독립적인 정의를 제공해야 함')
 assert.equal(checked('요건','의학이론'),'')
 assert(!checked('단체보험의 요건 확인','보험계약법').includes('어떤 효과가 생기려면'))

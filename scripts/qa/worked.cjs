@@ -1,4 +1,4 @@
-// node scripts/qa/worked.cjs work/StudyNote-2.6.0.html [full]
+// node scripts/qa/worked.cjs work/270/StudyNote-2.7.0.html [full]
 // 내장 시험지가 있는 파일을 새 프로필의 오프라인 환경에서 연다.
 // WORKED_PARTS=BCR 등 과목별 실행 가능. 실제 등록·동기화·AI 호출 없이 처리한다.
 const {chromium}=require('playwright')
@@ -19,7 +19,7 @@ const order=id=>{
  return (50-Number(fields.at(-2).match(/^\d/)?.[0]?fields.at(-2):fields[0]))*100+Number(fields.at(-1))
 }
 const units=[...new Set(all.map(k=>notes[k][0]))].sort((a,b)=>parts.indexOf(a[0])-parts.indexOf(b[0])||Number(a.slice(1))-Number(b.slice(1)))
-const totals={problems:0,prompts:0,spoken:0,pointLabels:0,options:0,open:0,painted:0,first:0,second:0,ungraded:0,references:0,cautions:0,changed:0,cards:0,past:0,dates:0,periods:0}
+const totals={problems:0,focus:0,plans:0,reviews:0,datedEditions:0,additional:0,addedLinks:0,checkedLimits:0,prompts:0,spoken:0,pointLabels:0,options:0,open:0,painted:0,first:0,second:0,ungraded:0,references:0,cautions:0,changed:0,cards:0,past:0,dates:0,periods:0}
 const keys=new Set()
 async function test(browser,track){
  const ctx=await browser.newContext({viewport:{width,height:862},isMobile:width<600,hasTouch:width<600,locale:'ko-KR',offline:true,
@@ -53,6 +53,10 @@ async function test(browser,track){
     await p.waitForFunction(([k,v])=>JSON.parse(localStorage.getItem(k))==='paper:'+v&&document.querySelector('.sn-panel h2'),[prefix+'book:page',id])
     const q=p.locator('.sn-reader .sn-panel')
     await q.locator('.q-view,.q-error').first().waitFor()
+    if(first){
+     assert.equal(await q.locator('.q-view mark, .q-words mark, .sn-unit-words[open], .qe-help[open]').count(),0,id+' 첫 화면 강조')
+     totals.focus++
+    }
     if(await q.locator('.q-words').count())await q.getByRole('button',{name:'원본 보기',exact:true}).evaluate(b=>b.click())
     await q.locator('canvas[data-painted=true],.q-error').first().waitFor()
     assert.equal(await q.locator('.q-error').count(),0,'시험지 표시')
@@ -78,6 +82,40 @@ async function test(browser,track){
      await tap(btn('답안·해설 보기'))
      const lesson=one('.basicLesson')
      check(lesson&&['individual','example'].includes(lesson.dataset.kind),'기본 풀이')
+     const review=one('.rc-review')
+     check(review?.dataset.review===id&&one('.rc-issue',review),'출처 및 신고')
+     check(one('.nr-when')?.dataset.nextReview===id,'날짜 지정')
+     const info=one('details',review)
+     info.open=true
+     if(!first)one('.sr-plan').open=true
+     for(let t=0;t<100&&(!one('li',review)||(!first&&!one('.sr-sample')));t++)await new Promise(r=>setTimeout(r,10))
+     check(one('li',review)&&review.innerText.includes('검토 범위')&&review.innerText.includes('AI가 작성'),'수정 이력과 검증 범위')
+     if(first)check(one('a',review)?.href.startsWith('https://'),'확정답안')
+     for(const a of many('[data-law-editions] a',review)){
+      const url=new URL(a.href)
+      const day=url.searchParams.get('efYd')
+      check(url.hostname.endsWith('law.go.kr')&&/^\d{8}$/.test(day)&&a.innerText.replaceAll('.','').includes(day),'시행본 원문 날짜')
+      if(day>'20261227')check(a.innerText.includes('시행 예정'),'예정 구분')
+     }
+     const extra=many('[data-additional] a',review)
+     if(extra.length){
+      check(extra.length===Number(one('[data-additional]',review).dataset.additional),'보조 출처 수')
+      check(new Set(extra.map(a=>a.href)).size===extra.length,'보조 출처 중복')
+      for(const a of extra)check(a.href.startsWith('https://')&&a.rel.includes('noopener')&&a.textContent.length>8,'보조 출처')
+      check(one('[data-additional]',review).innerText.includes('시험 당시 기준'),'당시 적용 기준 구분')
+     }
+     const dated=!!one('[data-law-editions]',review)
+     const limited=!!one('.rc-warning',review)
+     fit('출처',review)
+     info.open=false
+     if(!first){
+      const plan=one('.sr-sample')
+      check(plan?.dataset.plan===id&&plan.innerText.includes('공식 답안')&&many('.sr-prompts li',plan).length===rows.length,'물음별 작성 기준')
+      check(many('.sr-prompts li p',plan).every(p=>p.innerText.trim().length>2),'작성 단서')
+      check(!!one('.sr-flag',plan)===limited,'확인할 조건')
+      fit('작성 기준',plan)
+      one('.sr-plan').open=false
+     }
      check(lesson.innerText.includes('키 없이 보기'),'키 불필요')
      check(one('.sn-listen',lesson),'듣기')
      check(!!one('.sn-change',lesson)===conditions,'풀이 전제 표시')
@@ -215,7 +253,7 @@ async function test(browser,track){
       await tap(one('summary',changes))
      }
      const next=btn('다음 기출')
-     return {optionCount,pics:pics.length,refs:links.length,next:!!next,spoken,cards,past:past.length,periods:periods.length}
+     return {dated,limited,extra:extra.length,optionCount,pics:pics.length,refs:links.length,next:!!next,spoken,cards,past:past.length,periods:periods.length}
     },[id,first,mode,opts[id],mode==='o'?1:notes[id][6].split('\n').length,unit,demands[id],!!notes[id][10],steps[id]])
     if(notes[id][10])totals.cautions++
     totals.prompts+=demands[id]?.length??0
@@ -229,6 +267,12 @@ async function test(browser,track){
     if(res.periods)totals.dates++
     totals.cards+=res.cards
     if(res.cards)totals.changed++
+    totals.reviews++
+    if(res.dated)totals.datedEditions++
+    if(res.extra)totals.additional++
+    totals.addedLinks+=res.extra
+    if(res.limited)totals.checkedLimits++
+    if(!first)totals.plans++
     totals.open++
     if(mode==='a')totals.ungraded++
     if(first)totals.first++;else totals.second++
@@ -248,7 +292,9 @@ async function test(browser,track){
   for(const track of Object.keys(tracks))await test(browser,track)
   if(full){
    assert.equal(keys.size,all.length)
+   assert.deepEqual([totals.focus,totals.plans,totals.reviews],[totals.first,totals.second,all.length])
    assert.equal(totals.spoken,totals.prompts)
+   if(all.length===2514)assert.deepEqual([totals.datedEditions,totals.checkedLimits,totals.additional,totals.addedLinks],[1573,16,156,173])
    if(all.length===2514)assert.deepEqual([totals.prompts,totals.pointLabels],[1886,712])
    assert.equal(totals.cautions,all.filter(id=>notes[id][10]).length)
    if(all.length===2514)assert.deepEqual([totals.changed,totals.cards,totals.past,totals.dates,totals.periods],[360,479,67,51,86])

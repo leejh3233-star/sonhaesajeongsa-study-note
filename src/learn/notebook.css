@@ -1,0 +1,44 @@
+.nr-link,.sn-front .nr-link{margin-block:12px;min-height:48px;display:flex;width:100%;gap:10px;align-items:center;justify-content:space-between;min-width:0;border-radius:12px;background:var(--surface2);padding:12px 14px;color:var(--text);font-size:max(16px,.96em);font-weight:600;line-height:1.55;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.nr-link b,.nr-rate b,.nr-link span+span{font-weight:800;color:var(--accent)}
+.nr-notebook,.nr-when,.nr-archive,.nr-mock{min-width:0;line-height:var(--read-line,1.75);word-break:keep-all;overflow-wrap:anywhere}
+.nr-notebook .sn-panel,.nr-row,.nr-when{scroll-margin-block:68px 91px}
+.nr-row{border-top:1px solid var(--border);padding-block:12px}
+.nr-row>b,.nr-row small,.nr-when small,.nr-notebook small,.nr-mock small{display:block}
+.nr-notebook .nr-row b,.nr-mock .nr-row b{color:var(--text);font-weight:780}
+.nr-notebook small,.nr-when small,.nr-mock small{font-size:max(15px,.87em);color:var(--dim);line-height:1.65;margin-block:4px}
+.nr-notebook p,.nr-mock p{margin-block:.52em}
+.nr-buttons,.nr-rate{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0}
+.nr-rate{justify-content:space-between}
+:root main .nr-buttons button,.nr-mock>button{min-height:46px;padding:9px 12px;white-space:normal;border-radius:11px;background:var(--surface2);color:var(--text);font-weight:700;font-size:max(.92em,16px);line-height:1.5;max-width:100%;overflow-wrap:anywhere}
+:root main .nr-buttons :is(button[aria-pressed=true],button.nr-main),.nr-mock .nr-main{background:var(--accent);color:var(--on-accent)}
+.nr-buttons button:disabled,.nr-mock button:disabled{color:var(--dim);opacity:.72}
+.nr-row progress{width:100%;height:7px;display:block;margin-block:2px 12px;accent-color:var(--accent)}
+.nr-when,.nr-notebook details,.nr-mock details{padding-block:3px;border-top:1px solid var(--border)}
+:root main :is(.nr-notebook,.nr-when,.nr-mock) summary{cursor:pointer;min-height:46px;padding-block:10px;line-height:1.6;color:var(--accent);font-weight:760}
+.nr-when label{display:block;min-width:0}
+:root main .nr-when input,.nr-archive select{display:block;width:100%;max-width:100%;min-width:0;background:var(--surface);color:var(--text);border-radius:10px;border:1px solid var(--border);padding:7px 9px;min-height:46px;font-size:max(1em,16px);margin-block:5px}
+.nr-archive label,.nr-mock label{display:block;margin-block:12px}
+.nr-archive small{display:block;color:var(--dim);font-size:max(15px,.88em)}
+.nr-archive .nr-id{font-size:max(15px,.9em);padding:2px 0 5px;color:var(--dim)}
+.nr-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:6px;margin-block:12px}
+.nr-index button{min-height:46px;font-weight:730;line-height:1.5;padding:6px;border-radius:10px;overflow-wrap:anywhere;background:var(--surface2)}
+.nr-index button[aria-current=true]{background:var(--accent);color:var(--on-accent)}
+
+.nr-gateway{margin-top:12px}
+.nr-mock{scroll-margin-top:66px}
+.nr-standard a{display:block;min-height:44px;color:var(--accent);margin-block:6px;text-decoration:underline}
+.nr-order{border-block:1px solid var(--border);margin:16px 0;list-style:none}
+.nr-order li{padding:11px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 15px;justify-content:space-between}
+.nr-order li:nth-child(2){color:var(--dim)}
+.nr-order li+li{border-top:1px solid var(--border)}
+.nr-clock{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-height:46px;font-weight:730;font-variant-numeric:tabular-nums}
+.nr-clock b{font-size:1.25em;color:var(--accent)}
+.nr-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+:root main .nr-picks button{padding-inline:3px;font-size:1.23em}
+.nr-mock .nr-run{display:block;width:100%;text-align:left;min-width:0;white-space:normal;color:var(--text);padding:14px;margin-block:12px}
+.nr-run progress{width:100%;display:block;height:.8em;accent-color:var(--accent)}
+
+/* 네 가지 날짜를 작은 화면에서도 같은 폭의 두 줄로 제시한다. */
+.nr-when .nr-buttons:first-of-type{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+.nr-when .nr-buttons:first-of-type button{padding:8px 2px}
+@media(max-width:510px){.nr-when .nr-buttons:first-of-type{grid-template-columns:repeat(2,minmax(0,1fr))}}

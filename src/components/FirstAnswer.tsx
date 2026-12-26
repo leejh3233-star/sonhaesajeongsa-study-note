@@ -177,6 +177,8 @@ function ReadChoices({id,paragraphs,answers,picked,stem}:{id:string;paragraphs?:
   </div>
 }
 
+import {NextReview} from '../learn/NextReview'
+
 export function FirstAnswer({ url,year, round, subject, no, picked, answer, seen, reviewing, onReveal, paragraphs, readerPage }: Props) {
   const [open,setOpen] = useAnswerPanel(readerPage);
   const id = [round,subject,no].join("-");
@@ -195,6 +197,7 @@ export function FirstAnswer({ url,year, round, subject, no, picked, answer, seen
       {open ? "답안·해설 닫기" : "답안·해설 보기"}
       <span aria-hidden="true">{open ? "▲" : "▼"}</span>
     </button>
+    {(open||picked&&reviewing)?<NextReview id={id}/>:null}
     {!open && seen && <div className={muted + " mt-1"}>시험 중 답안·해설을 확인했어요.</div>}
     {open && <section aria-label="1차 답안과 해설" className="mt-2 space-y-3 rounded-xl border border-[var(--border)] p-3">
       <AnswerTools id={id} stage={1} year={year} subject={subject} number={no} url={url} ai={!practice&&!accepted}/>

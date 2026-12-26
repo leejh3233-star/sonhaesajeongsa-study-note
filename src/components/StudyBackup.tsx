@@ -1,3 +1,5 @@
+import {mockKey,mockRecords} from '../learn/mockPaper'
+import {essayRecords,firstRecords,dueRecord} from '../learn/attempts'
 import {conditionId,conditionUnit,validConditions} from '../learn/conditionMarks'
 import {useRef, useState} from 'react'
 import {z} from 'zod'
@@ -69,6 +71,15 @@ function schema(track:Track,key:string):z.ZodType|undefined{
     case 'store:exam-attempts':return track==='공통'?attempts:undefined
     case 'review':return review
     case 'second:draft':return track==='신체'?text(60000):undefined
+  }
+  if(key===mockKey)return track==='공통'?mockRecords:undefined
+  if(key.startsWith('study:')){
+    const id=key.split(':').slice(2).join(':')
+    if(!(track==='공통'?firstIds.has(id):paperIds.get(id)===track))return
+    if(key==='study:essay:'+id&&track!=='공통')return essayRecords
+    if(key==='study:first:'+id&&track==='공통')return firstRecords
+    if(key==='study:due:'+id)return dueRecord
+    return
   }
   if(track==='신체'&&key==='second:essay-topic')return z.string().regex(/^(med|liab|auto|third)-t(0[1-9]|1[0-2])$/)
   if(track==='신체'&&/^second:draft:(med|liab|auto|third)-t(0[1-9]|1[0-2])$/.test(key))return text(60000)
@@ -206,7 +217,7 @@ function prepare(input:unknown){
         const identity=(row:unknown):string=>{
           if(typeof row==='string')return row
           const item=row as Record<string,string>
-          if(name==='store:study-time'||name===aiHistoryKey)return item.id
+          if(name==='store:study-time'||name===aiHistoryKey||name.startsWith('study:'))return item.id
           return item.termKey??item.questionId??item.day
         }
         const existing=Array.isArray(prev)?prev:[]

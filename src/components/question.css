@@ -17,7 +17,7 @@
 .q-fragment span{position:absolute;inset:0;display:grid;place-items:center;font-size:14px}
 .q-fragment canvas{display:block;width:100%;height:auto;max-width:none;position:relative}
 .q-continued{background:#eef3fa;color:#30415c;padding:6px 10px;font-size:14px;font-weight:700;margin:5px 0}
-.q-words{padding:13px 0 6px;border-block:1px solid var(--border);word-break:normal}
+.q-words{padding:13px 0 6px;border-block:1px solid var(--border);word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
 .q-words p{white-space:pre-wrap;margin-bottom:.8em}
 .q-words p:last-child{margin-bottom:0}
 .q-words p:first-child{font-weight:700}

@@ -17,7 +17,7 @@ import {paperArchives,paperSources} from "../src/paperSources"
 import cases from "../src/cases.json"
 import extra from "../src/extraFacts.json"
 import {EXAM_QUESTIONS, isConceptPractice, isAllAccepted} from "../src/lib/questions"
-const counts: Record<string, number[]>={공통:[248,42,0,0,48],신체:[176,16,372,48,17],재물:[30,18,400,36,18],차량:[20,12,182,24,12]}
+const counts: Record<string, number[]>={공통:[248,42,0,0,48],신체:[200,16,372,48,17],재물:[120,18,400,36,18],차량:[112,12,182,24,12]}
 const which=process.argv[2]
 if(!which){
  await import("./check-lessons")
@@ -28,6 +28,9 @@ if(!which){
  await import("./check-law")
  await import("./check-answer-context")
  await import("./check-math")
+ await import("./check-study-reader")
+ const training=spawnSync(process.execPath,["scripts/check-training.ts"],{stdio:"inherit"})
+ assert.equal(training.status,0,'풀이와 기록 보호')
  await import("./check-pocket")
  await import("./check-course")
  await import("./check-demands")
@@ -287,7 +290,7 @@ if(!which){
  const got=[TERMS.length,MUST_KNOW_ITEMS.length,q.length,n,NUMBER_BLANKS.length]
  console.log(TRACK,...got);assert.deepEqual(got,counts[TRACK])
  if(TRACK==='공통'){
-  assert.equal(ALL_TERMS.length,474)
+  assert.equal(ALL_TERMS.length,680)
   assert.deepEqual(Object.keys(paired).sort(),ALL_TERMS.map(t=>t.key).sort())
   for(const row of Object.values(paired))assert(row.length===3&&row.every(s=>s.trim().length>0)&&new Set(row).size===3)
   assert.equal(writing.length,108)

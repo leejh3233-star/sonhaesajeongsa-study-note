@@ -1,12 +1,11 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {TRACK,courseName} from '../course'
 import {readStored,writeStored,usePersistentState,isString,isBoolean} from '../persist'
 import {book,kday} from '../lib/review'
-import {normalizeWord} from '../lib/plain'
+import {StudyFinder,useShelfFind} from './StudyFinder'
 import {ConditionReview,ReviewLink} from './ConditionReview'
 import {BookSketch} from './BookSketch'
-import {SearchWords,UnitWords} from './UnitWords'
-import {unitWords} from './scopedTerms'
+import {UnitWords} from './UnitWords'
 import {units,markKey,courseContents,contents,unitIds,type Unit} from './library'
 import {ChapterRecap,PocketEntry,Pocket,PocketShelf,PointLink} from './Pocket'
 import {useReader} from './nav'
@@ -17,10 +16,17 @@ import {TimePractice,PeriodLink} from './TimePractice'
 import {findPattern} from './Patterns'
 import {Strategy,seriesFor,seriesName} from './Strategy'
 import {CourseDrill,drillKey} from './Drill'
+import {NotebookEntry,ReviewNotebook} from './ReviewNotebook'
+import {MockExam} from './MockExam'
+import {FirstArchive} from './FirstArchive'
+import {archiveFor} from './reviewQueue'
+import {ReviewPanel} from './ReviewPanel'
+import {ReadingChapter} from './ReadingChapter'
 import {UnitFigure,UnitSources} from './Flow'
 import {SymbolArt} from './Picture'
 import {MathCoach,MathLink,MathReview} from './MathCoach'
 import {PricePicture,TurnPicture} from './VehiclePictures'
+import {CarBench} from './CarBench'
 import {Atlas} from './atlas/Atlas'
 import {Exercise} from './Exercise'
 import {LawLab} from './LawLab'
@@ -81,56 +87,19 @@ export function BookEntry(){
     <button type="button" onClick={()=>go('focus')}><SymbolArt name={count?'clock':'chart'}/>{count?'오늘 복습 '+count+'개':'쪽집게·점수 전략'}</button>
     <MathLink>계산 연습</MathLink>
   </div>
+  <NotebookEntry/>
   <ReviewLink/>
   <PeriodLink onlyDue/>
  </section>
 }
-// 뒤로 가면 이 창에서 보던 검색 결과로 복귀. 검색어는 기록·동기화 대상에서 제외한다.
-type ShelfSearch={value:string;limit:number;expanded:Set<string>}
-const shelfSearch=new Map<string,ShelfSearch>()
-let shelfCounter=0
-function rememberSearch(search:ShelfSearch){
- try{
-  const state=history.state,id=state?.shelfKey||TRACK+'-'+(++shelfCounter)
-  if(!state?.shelfKey)history.replaceState({...state,shelfKey:id},'')
-  if(search.value)shelfSearch.set(id,search)
-  else shelfSearch.delete(id)
-  if(shelfSearch.size>20)shelfSearch.delete(shelfSearch.keys().next().value!)
- }catch{}
-}
-// 긴 본문의 정규화는 첫 검색 때만 한다. 표제어가 같으면 앞에, 같은 순위는 학습 순서대로 둔다.
-function makeIndex(){
- return all.map(id=>{
-   const u=units[id]
-   const text=normalizeWord([chapterAt[id].title,u.title,u.hook,u.subject,u.recall,u.question,u.answer,
-    ...notes[id].map(s=>s.title),...u.steps.flatMap(a=>[a.label,a.body])].join('/'))
-   const words=unitWords[id].map(item=>({item,name:normalizeWord(item[0]),meaning:normalizeWord(item[1])}))
-   return {id,text,words}
- })
-}
-let searchIndex:ReturnType<typeof makeIndex>|undefined
-function searchUnits(query:string){
- if(!query)return []
- searchIndex??=makeIndex()
- return searchIndex.flatMap(({id,text,words})=>{
-   const matches=words.filter(w=>w.name.includes(query)||w.meaning.includes(query))
-   if(!matches.length&&!text.includes(query))return []
-   const rank=Math.min(3,...matches.map(({name})=>name===query?0:name.startsWith(query)?1:name.includes(query)?2:3))
-   return [{id,rank,items:matches.map(w=>w.item)}]
- }).sort((a,b)=>a.rank-b.rank)
-}
-function Shelf(){
+function Shelf({active}:{active:boolean}){
  const {go}=useReader(),last=lastUnit()
  const [subject,choose]=usePersistentState('book:subject',last?.[0]||titles[0],isString)
- const [search,setSearch]=useState<ShelfSearch>(()=>shelfSearch.get(history.state?.shelfKey)??{value:'',limit:25,expanded:new Set()})
- const {value,limit,expanded}=search
- const update=(next:ShelfSearch)=>{setSearch(next);rememberSearch(next)}
- const input=(value:string)=>update({value,limit:25,expanded:new Set()})
+ const find=useShelfFind()
+ const {s:{value},query,input}=find
  const current=titles.includes(subject)?subject:titles[0]
  const {finished,due,record,today}=progress()
  const count=due.length+pairReviews(record,today).length
- const query=normalizeWord(value)
- const visible=useMemo(()=>searchUnits(query),[query])
  function entry(id:string){
     const u=units[id],read=record[markKey(id)],number=unitIds(id[0]).indexOf(id)+1
     const dueNotes=notes[id].filter(s=>record[topicReview(s)]?.due<=today).length
@@ -148,18 +117,8 @@ function Shelf(){
     {titles.map(key=><button type="button" key={key} aria-pressed={!query&&key===current} onClick={()=>{input('');choose(key)}}>
        <b>{contents[key][0]}</b><span>{unitIds(key).filter(id=>finished.includes(id)).length} / {unitIds(key).length}</span></button>)}
    </div>
-   <input type="search" value={value} aria-label="이론서 단원 찾기" placeholder="장·단원·용어 찾기" onChange={e=>input(e.currentTarget.value)}/>
-   {query?<div className="sn-search-result">
-    <div className="sn-volume-top">
-     <span role="status">검색 결과 {visible.length}단원</span><button type="button" className="sn-link" onClick={()=>input('')}>차례로 돌아가기</button>
-    </div>
-    {!visible.length&&<p>검색어를 줄여 보거나 과목을 선택해 보세요.</p>}
-    {visible.slice(0,limit).map(({id,items})=><div className="sn-found" key={id} data-result={id}>
-      {entry(id)}
-      {!!items.length&&<SearchWords key={value} items={items} id={id} expanded={expanded}/>}
-    </div>)}
-    {visible.length>limit&&<button type="button" className="sn-link" onClick={()=>update({...search,limit:limit+25})}>검색 결과 더 보기 ›</button>}
-   </div>:<Road key={current} part={current} last={last} finished={finished} due={due} entry={entry}/>}
+   <input type="search" value={value} aria-label="이론서 단원 찾기" placeholder="이론·용어·기출·복습 찾기" maxLength={120} onChange={e=>input(e.currentTarget.value)}/>
+   {query?<StudyFinder {...find} entry={entry} active={active}/>:<Road key={current} part={current} last={last} finished={finished} due={due} entry={entry}/>}
    <div className="sn-small">빈칸과 표현 바꾸기를 모두 맞히면 한 단원 완료예요.</div>
   </div>
   <div className="sn-actions">
@@ -213,6 +172,7 @@ function Focus(){
     <Batch list={due} name="drill" entry={id=><button key={id} type="button" className="sn-entry" onClick={()=>review(id)}><span><small>{units[id].subject}</small><b>{units[id].title}</b></span><i>›</i></button>}/>
   </section>}
   <MathReview/>
+  <NotebookEntry/>
   <Strategy chapter={key} select={choose} weak={weak}/>
   <section className="sn-panel"><h3>{TRACK==='공통'?'기출 오답과 다시 볼 문제':'직접 표시한 기출'} · {weak.size}문제</h3>
    {!notable.length&&<div className="sn-small">이론서에서 다시 볼 문제에 담으면 여기에 모여요.</div>}
@@ -245,10 +205,12 @@ function Read({unit,prev,next}:{unit:Unit;prev?:Unit;next?:Unit}){
    <ChapterTrail id={unit.id}/>
    <h2>{unit.title}</h2>
    <div className="sn-hook">{unit.hook}</div>
+   <ReadingChapter unit={unit} onFinish={start}/>
    <UnitFigure unit={unit} index={part} select={select} onFinish={start}/>
    <div className="sn-memory"><b>기억할 한 줄</b><p>{moneyWords(unit.recall)}</p></div>
    <UnitWords unit={unit} book/>
    <BookSketch unit={unit.id}/>
+   {unit.id[0]==='E'&&<CarBench key={'car'+unit.id} unit={unit.id}/>}
    <Atlas key={'atlas'+unit.id} unit={unit.id}/>
    <Exercise unit={unit.id}/>
    <LawLab key={unit.id} unit={unit.id}/>
@@ -263,6 +225,7 @@ function Read({unit,prev,next}:{unit:Unit;prev?:Unit;next?:Unit}){
    {['V1','R9','R262'].includes(unit.id)&&<details className="sn-source"><summary>그림 계산 · 차값과 수리비 비교하기</summary><PricePicture/></details>}
    <Changes id={unit.id}/>
    <UnitSources unit={unit}/>
+   <ReviewPanel unit={unit.id}/>
   </article>
   <section className="sn-panel">
    <div className="sn-meta">조건을 바꿔 보면</div>
@@ -301,18 +264,24 @@ export function StudyBook({active}:{active:boolean}){
     writeStored(checkpointKey(here[0]),page)
    }
  },[active,here,page])
- const owner=here||(q&&(view==='paper'||view==='series'||view==='pattern')?unitFromPaper(q.id):unit?.id)
+ useEffect(()=>{
+   if(active&&view==='archive'&&q)writeStored('archive:last',q.id)
+ },[active,view,q])
+ const owner=here||(q&&['paper','series','pattern','archive','resolve'].includes(view)?unitFromPaper(q.id):unit?.id)
  return <div className="sn-reader" ref={pageTitle} tabIndex={-1}>
   <div className="sn-back"><button type="button" onClick={back}>‹ {view==='shelf'?'돌아가기':'보던 곳으로'}</button>
    {view!=='read'&&owner&&<button type="button" onClick={()=>go('read:'+owner)}>본문</button>}
    {view!=='shelf'&&<button type="button" onClick={()=>go('shelf')}>목차</button>}
   </div>
-  {view==='twin'&&here&&twins[here]?<CompareTwo first={here} key={here}/>:view==='chapters'&&titles.includes(id)?<ChapterMap key={id} part={id}/>:view==='recap'&&here?<ChapterRecap key={here} first={here}/>:view==='notes'&&unit?<TopicIndex key={id} chapter={id}/>:view==='lesson'&&here?<Lesson key={id} anchor={id}/>:view==='pocket'?<Pocket/>:view==='say'?<Pocket key={id} single={id}/>:view==='picks'?<PocketShelf/>:view==='math'?<MathCoach key={id} mode={id}/>:view==='paper'&&q?<TextbookPaper p={q} key={q.id}/>:
+  {view==='mock'&&TRACK==='공통'?<MockExam active={active}/>:view==='notebook'?<ReviewNotebook active={active}/>:view==='archives'&&TRACK==='공통'?<FirstArchive/>:
+   view==='archive'&&q&&TRACK==='공통'?<TextbookPaper p={q} key={page} series={archiveFor(q)} archive/>:
+   view==='resolve'&&q&&TRACK==='공통'?<TextbookPaper p={q} key={page} retry/>:
+   view==='twin'&&here&&twins[here]?<CompareTwo first={here} key={here}/>:view==='chapters'&&titles.includes(id)?<ChapterMap key={id} part={id}/>:view==='recap'&&here?<ChapterRecap key={here} first={here}/>:view==='notes'&&unit?<TopicIndex key={id} chapter={id}/>:view==='lesson'&&here?<Lesson key={id} anchor={id}/>:view==='pocket'?<Pocket/>:view==='say'?<Pocket key={id} single={id}/>:view==='picks'?<PocketShelf/>:view==='math'?<MathCoach key={id} mode={id}/>:view==='paper'&&q?<TextbookPaper p={q} key={q.id}/>:
    view==='pattern'&&q&&pattern?<TextbookPaper p={q} key={page} series={pattern.questions} name={pattern.name} pattern={pattern.key}/>:
    view==='series'&&q?<TextbookPaper p={q} key={'series'+q.id} series={seriesFor(q)} name={seriesName(q)}/>:
    view==='timing'?<TimePractice key={page} id={id} mode={mode}/>:view==='retry'?<ConditionReview/>:view==='focus'?<Focus/>:view==='examples'&&unit?<Examples key={id} unit={unit}/>:
    view==='drill'&&unit?<CourseDrill key={id} unit={unit} next={next}/>:
-   view==='read'&&unit?<Read key={id} unit={unit} prev={prev} next={next}/>:<Shelf/>}
+   view==='read'&&unit?<Read key={id} unit={unit} prev={prev} next={next}/>:<Shelf active={active}/>}
  </div>
 }
 function unitFromPaper(id:string){return all.find(k=>linked[k]?.some(p=>p.id===id))}

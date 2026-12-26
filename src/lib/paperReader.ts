@@ -88,3 +88,22 @@ export function openSheet(sheet: Sheet, file?: File) {
   previous?.doc.then(book=>book.destroy()).catch(()=>{});
   return doc;
 }
+
+// 본문 검색은 이미 받은 등록 시험지만 읽는다. 풀이 화면의 current 문서와 사용자가 올린 파일은 건드리지 않는다.
+export async function savedCopy(sheet:Sheet){
+ const {sha}=sheet
+ const embedded=document.getElementById('paper-'+sha)?.textContent
+ let data:ArrayBuffer|undefined
+ if(embedded)data=Uint8Array.from(atob(embedded),x=>x.charCodeAt(0)).buffer
+ else if(!localFile&&'caches' in window){
+  const existing=await caches.match(fileUrl(sha),{cacheName})
+  if(existing)data=await existing.arrayBuffer()
+ }
+ if(!data)return
+ const bytes=await verify(data,sha)
+ const pdf=await engine()
+ const book=await pdf.getDocument({data:bytes,isEvalSupported:false,isOffscreenCanvasSupported:false}).promise
+ if(book.numPages===sheet.pages)return book
+ await book.destroy()
+ throw Error('different')
+}

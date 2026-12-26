@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TRACK, SUBJECTS } from "./course";
+import {useExamPath} from './learn/nav'
+import {findPapers} from './learn/finder'
+import {normalizeWord} from './lib/plain'
+import {SelfReview} from "./learn/SelfReview";
 import { QuestionView } from "./components/QuestionView";
 import { SecondAnswer } from "./components/SecondAnswer";
 import { paperSolutions } from "./lib/paperExamples";
@@ -77,6 +81,7 @@ function Timer({ active, name, seconds }: { active: boolean; name: string; secon
 
 function Draft({ paper }: { paper: Paper }) {
   const key = answerKey(paper.id);
+  const input = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = usePersistentState(key, "", isString);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -88,12 +93,13 @@ function Draft({ paper }: { paper: Paper }) {
         <label className="font-black" htmlFor="paper-answer">내 답안</label>
         <span className="text-xs text-[var(--dim)]">{text.length.toLocaleString()}자</span>
       </div>
-      <textarea id="paper-answer" rows={9} maxLength={100000} className={field + " block w-full leading-7"}
+      <textarea ref={input} id="paper-answer" rows={9} maxLength={100000} className={field + " block w-full leading-7"}
         value={text} onChange={e => setText(e.target.value)}
         placeholder={"문제에서 묻는 내용을 먼저 적어 보세요.\n\n1. 핵심 쟁점\n2. 근거와 풀이 과정\n3. 결론"} />
       {failed
         ? <p role="alert" className="mt-2 text-sm font-bold text-[var(--coral)]">저장하지 못했어요. 이동하기 전에 답안을 복사해 주세요.</p>
         : <p className="mt-2 text-xs text-[var(--dim)]">이 기기의 브라우저에 문항별로 자동 저장돼요.</p>}
+      <SelfReview id={paper.id} points={paper.points} mode="exam" field={input} draft={text} clear={()=>setText("")} draftKey={key}/>
     </div>
   );
 }
@@ -111,9 +117,16 @@ export function PaperLab({ active }: { active: boolean }) {
   const [fullTime, setFullTime] = usePersistentState(scope + "full-time", false, isBoolean);
   const [year, setYear] = usePersistentState(scope + "test-year", recentEnd, isFiniteNumber);
   const [page, setPage] = usePersistentState(scope + "page", 0, isFiniteNumber);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = usePersistentState(scope+'more',false,isBoolean);
   const [openSolution, setOpenSolution] = useState(false);
-  const [examplesOnly, setExamplesOnly] = useState(false);
+  const [examplesOnly, setExamplesOnly] = usePersistentState(scope+'examples-only',false,isBoolean);
+  const path=useExamPath(screen=>{
+    const target=bank.find(p=>p.track===TRACK&&p.id===screen)
+    if(screen&&!target)return
+    if(target)setSubject(target.subject)
+    setCurrent(screen)
+    setOpenSolution(false)
+  })
   const rows = useMemo(() => bank.filter(p => p.track === TRACK && p.subject === subject)
     .sort((a,b) => b.year - a.year || a.number - b.number), [subject]);
   const years = [...new Set(rows.map(p => p.year))];
@@ -131,11 +144,12 @@ export function PaperLab({ active }: { active: boolean }) {
     counts.set(p.group, tally);
   }
   const ranking = [...counts].sort((a,b) => b[1].n - a[1].n || b[1].points - a[1].points);
-  const needle = query.toLowerCase().replace(/\s+/g, "");
+  const needle=normalizeWord(query)
+  const details=useMemo(()=>new Map(findPapers(needle,false).map(({q,hit})=>[q.id,hit])),[needle])
   const matching = rows.filter(p =>
     (period === "all" || (period === "recent" ? p.year >= recentStart : p.year === Number(period))) &&
     (!group || p.group === group) && (!reviewOnly || marked.includes(p.id)) &&
-    (p.group + p.topic + p.skill + p.round + "회").toLowerCase().replace(/\s+/g, "").includes(needle));
+    (!needle||details.has(p.id)||normalizeWord(p.group+p.topic+p.skill+p.round+'회').includes(needle)));
   const withExample = matching.filter(p=>paperSolutions[p.id]);
   const filtered = examplesOnly ? withExample : matching;
   const paper = rows.find(p => p.id === current);
@@ -144,6 +158,11 @@ export function PaperLab({ active }: { active: boolean }) {
   const index = Math.min(Math.max(0, Math.floor(page)), pages - 1);
   const pageRows = filtered.slice(index * size, (index + 1) * size);
   function jump(id = "", solution = false) {
+    if(!id&&paper&&path.close())return
+    if(id){
+      if(paper)path.replace(id)
+      else path.open(id)
+    }
     setOpenSolution(solution);
     setCurrent(id);
     const item=rows.find(p=>p.id===id);
@@ -287,7 +306,7 @@ export function PaperLab({ active }: { active: boolean }) {
         <div className={dim}>모든 문항에 학습용 예시 답안과 해설이 있어요. 대표 예제는 먼저 연습할 수 있도록 골라 둔 문제예요. 외부 해설은 새 창에서 열려요.</div>
         <div className="mt-2 divide-y divide-[var(--border)]">
           {pageRows.map(p => (
-            <div key={p.id} className="paperEntry">
+            <div key={p.id} className="paperEntry" data-essay-row={p.id}>
             <button type="button" className="flex w-full items-center gap-2 py-3 text-left" onClick={() => jump(p.id)}>
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-bold text-[var(--dim)]">
@@ -296,6 +315,7 @@ export function PaperLab({ active }: { active: boolean }) {
                   {readStored(answerKey(p.id), "", isString).trim() && " · 작성함"}
                 </span>
                 <span className="mt-1 block font-bold">{p.topic}</span>
+                {needle&&details.has(p.id)&&<span className="sf-why"><b>{details.get(p.id)!.where}</b>　{details.get(p.id)!.excerpt}</span>}
               </span>
               <span aria-hidden="true" className="text-xl text-[var(--dim)]">›</span>
             </button>

@@ -68,7 +68,7 @@ export function ConditionReview(){
   <section className="sn-vis" data-retry={id} data-index={i}>
    {Round?<RetryContext.Provider value={{index:i,answered:()=>remember(true)}}><Round key={turn} id={id}/></RetryContext.Provider>:
     failed?<button type="button" className="sn-link" onClick={()=>{fail(false);retry(n=>n+1)}}>그림을 열지 못했어요. 다시 불러오기</button>:
-    <p role="status">그림 연습을 준비하고 있어요.</p>}
+    <p role="status">그림을 불러오는 중이에요.</p>}
   </section>
   {same&&!answered?null:next?<button type="button" className="sn-primary sn-full" onClick={advance}>{same?'가리고 한 번 더':(index<0?'다음 조건':'다른 조건 먼저 풀기')+'　→'}</button>:
    <button type="button" className="sn-primary sn-full" onClick={back}>복습 완료 · 보던 곳으로</button>}

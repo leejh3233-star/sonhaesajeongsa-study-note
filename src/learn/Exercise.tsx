@@ -22,7 +22,7 @@ export function Exercise({unit,id}:{unit:string;id?:string}){
    <p>그림 연습을 불러오지 못했어요. 연결이 돌아온 뒤에도 열리지 않으면 작성 중인 글을 저장하고 새로고침하세요.</p>
    <button type="button" className="sn-link" onClick={()=>{fail('');retry()}}>그림 다시 불러오기</button>
   </div>
-  return <p className="sn-meta sn-lab-load" role="status">그림 연습을 준비하고 있어요.</p>
+  return <p className="sn-meta sn-lab-load" role="status">그림을 불러오는 중이에요.</p>
  }
  const scene=id&&book.byQuestion[id]
  return <TryLab key={unit+'-'+(id||'chapter')} group={scene?book.paperScenes:book.exerciseSet}

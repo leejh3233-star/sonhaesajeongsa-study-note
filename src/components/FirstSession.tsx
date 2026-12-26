@@ -1,3 +1,4 @@
+import {recordPick} from '../learn/attempts'
 import { useRef, useState } from "react";
 import firstIndex from "../firstIndex.json";
 import { answerMarks, firstAnswerKey } from "../lib/answerKeys";
@@ -43,7 +44,7 @@ export function FirstSession({ running, onRun }: { running: boolean; onRun: (run
   const paper = firstIndex.find(p => p.year === year && p.subject === subject)!;
   const change = (next: boolean) => {
     onRun(next);
-    requestAnimationFrame(scrollPageToTop);
+    if(next)requestAnimationFrame(scrollPageToTop);
   };
   if (running) return <Test key={answersKey(paper)} paper={paper} exit={() => change(false)} />;
 
@@ -87,6 +88,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
   const top = useRef<HTMLElement>(null);
   const [answers, setAnswers] = usePersistentState<Answer[]>(answersKey(paper), [], validAnswers);
   const [no, setNo] = usePersistentState(cursorKey(paper), 1, validNo);
+  const [recorded, setRecorded] = usePersistentState<Answer[]>('first:recorded:'+year+':'+subject, [], validAnswers)
   const [finished, setFinished] = usePersistentState(resultKey(paper), false, isBoolean);
   const [seen, setSeen] = usePersistentState<number[]>(`first:revealed:${year}:${subject}`, [],
     (v):v is number[] => Array.isArray(v) && v.length <= count && v.every(validNo) && new Set(v).size === v.length);
@@ -118,6 +120,20 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
       top.current?.scrollIntoView({block:"start"});
     });
   }
+  const [attemptError,notify]=useState(false)
+  function finish(){
+    let failed=false
+    const saved:Answer[]=[]
+    for(const [n,pick] of chosen){
+      if(recorded.some(r=>r.questionId===String(n)&&r.picked===pick)){saved.push({questionId:String(n),picked:pick});continue}
+      if(keys[n-1]?.kind==='graded'&&!recordPick([round,subject,n].join('-'),pick,'exam'))failed=true
+      else saved.push({questionId:String(n),picked:pick})
+    }
+    setRecorded(saved)
+    notify(failed)
+    setFinished(true)
+    show('sheet')
+  }
   function pick(value: number) {
     if (review) return;
     setFinished(false);
@@ -147,6 +163,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
             {sheet ? `${no}번 보기` : review ? "시험 결과" : "답안표"}
           </button>
         </div>
+        {attemptError&&<p role="alert">일부 문항의 반복 기록을 저장하지 못했어요. 현재 답안은 답안표에서 확인하세요.</p>}
         {sheet ? (
           <>
             <h3 className="mt-3 text-lg font-black" aria-live="polite">
@@ -160,7 +177,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
             {!graded && <div className={caption + " mt-1"}>확정답안을 대조하지 못해 채점하지 않아요. <a href="https://certi.kidi.or.kr/" className={link} target="_blank" rel="noopener noreferrer">보험개발원에서 확인 ↗</a></div>}
             <div className="mt-3 flex flex-wrap gap-2">
               {!review && missing.length > 0 && <button type="button" className={soft} onClick={() => show(missing[0])}>미응답 {missing[0]}번 풀기</button>}
-              {!review && <button type="button" className={primary + " grow"} disabled={!answers.length} onClick={() => {setFinished(true);show("sheet")}}>시험 마치기</button>}
+              {!review && <button type="button" className={primary + " grow"} disabled={!answers.length} onClick={finish}>시험 마치기</button>}
               {review && wrong.length > 0 && <button type="button" className={primary} onClick={() => show(wrong[0])}>오답 {wrong[0]}번 보기</button>}
               {review && <button type="button" className={soft} onClick={() => {setFinished(false);show(missing[0] ?? no)}}>답안 수정</button>}
             </div>
@@ -186,7 +203,7 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
               <div className="text-sm">이 시험의 답안 {answers.length}개와 해설 확인 표시를 지우고 1번부터 풀까요?</div>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className={soft} onClick={()=>setConfirmReset(false)}>취소</button>
-                <button type="button" className={primary} onClick={()=>{setAnswers([]);setSeen([]);setFinished(false);show(1)}}>답안 지우기</button>
+                <button type="button" className={primary} onClick={()=>{setAnswers([]);setRecorded([]);setSeen([]);setFinished(false);show(1)}}>답안 지우기</button>
               </div>
             </div> : (answers.length > 0 || seen.length > 0) && <button type="button" className={soft + " mt-4 w-full"} onClick={()=>setConfirmReset(true)}>이 시험 다시 풀기</button>}
           </>
@@ -209,15 +226,15 @@ function Test({ paper, exit }: { paper: Paper; exit: () => void }) {
                 </button>)}
               </div>
             </>}
-            <FirstAnswer url={paper.url} key={no} paragraphs={read?.key===[year,subject,no].join("-")?read.paragraphs:undefined} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
-              answer={current} seen={seen.includes(no)} reviewing={review}
-              onReveal={() => setSeen(previous => previous.includes(no) ? previous : [...previous, no])} />
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" disabled={no===1} className={soft} onClick={()=>show(no-1)}>← 이전 문제</button>
               <button type="button" className={primary} onClick={()=>show(no===count ? "sheet" : no+1)}>
                 {no===count ? review ? "시험 결과" : "답안표 확인" : "다음 문제 →"}
               </button>
             </div>
+            <FirstAnswer url={paper.url} key={no} paragraphs={read?.key===[year,subject,no].join("-")?read.paragraphs:undefined} year={year} round={round} subject={subject} no={no} picked={chosen.get(no)}
+              answer={current} seen={seen.includes(no)} reviewing={review}
+              onReveal={() => setSeen(previous => previous.includes(no) ? previous : [...previous, no])} />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-1">
               <span className={caption}>{review ? "시험 복습 중" : "이 기기에 자동 저장"}</span>
               <button type="button" className={btn + "text-[var(--accent)]"} onClick={()=>show("sheet")}>{review ? "결과로 돌아가기" : "답안 확인 및 종료"}</button>

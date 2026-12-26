@@ -118,7 +118,10 @@ const prefix='sonhae-study:v2:'+track+':'
  assert.deepEqual(errors,[])
  assert.equal(await page.locator('.sn-math-due').count(),0)
  assert.deepEqual([...ids].sort(),Object.keys(answers).filter(k=>!/^m[A-Z]/.test(k)||subjects.includes(k[1])).sort())
- if(track==='재물')assert.equal(ids.filter(x=>x.startsWith('mK')).length,48)
+ if(track==='재물'){
+  assert.equal(ids.filter(x=>x.startsWith('mK')).length,49)
+  assert(ids.includes('mK38')&&ids.includes('interest'),'새 회계 사례와 기존 공통 이자 연습을 모두 유지')
+ }
  console.log('PASS',track,ids.length*2,'계산·단계·오답·복습·낭독·환산·저장',width)
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

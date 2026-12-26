@@ -73,6 +73,7 @@ async function run(browser,width,portable=false) {
     await btn(p,'더보기').click()
     await p.getByRole('button',{name:/문장 · 사진 풀기/}).click()
     await btn(p,'사진 · PDF 열기').click()
+    if(!portable)await p.getByText(/개인정보는 미리 가려 주세요.*사진은 선택 즉시.*PDF는 요청한 쪽만/).waitFor()
     await input.setInputFiles(pdf(Buffer.from('not a PDF')))
     await p.getByText(/PDF를 열지 못했어요/).waitFor()
     await open(paper)

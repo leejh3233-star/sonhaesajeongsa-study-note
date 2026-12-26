@@ -730,7 +730,7 @@ function ChoiceGame({
             )}
           </>
         ) : (
-          <p className="py-10 text-center text-[var(--dim)]">문제를 준비하고 있어요…</p>
+          <p role="status" className="py-10 text-center text-[var(--dim)]">다음 문제를 불러오는 중이에요.</p>
         )}
       </div>
       <p className="mt-2 text-center text-sm text-[var(--dim)]">

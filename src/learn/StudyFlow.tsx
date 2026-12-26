@@ -1,3 +1,4 @@
+import {ReviewPanel} from './ReviewPanel'
 import {BookSketch} from './BookSketch'
 import {UnitWords} from './UnitWords'
 import {PaperSources} from './PaperSources'
@@ -65,6 +66,7 @@ export function MorePractice({id,stage}:{id:string;stage:1|2}){
   {row[9]&&<details className="sn-source sn-origin"><summary>이 문항의 근거 보기</summary>
     <PaperSources id={id} codes={row[9]}/>
   </details>}
+  <ReviewPanel key={id} unit={unit.id} id={id}/>
   <details className="sn-source" onToggle={e=>show(e.currentTarget.open)}><summary>관련 개념 그림 · {unit.title}</summary>
     {open&&<><UnitFigure compact unit={unit} index={index} select={move}/>
       <UnitSources unit={unit}/>

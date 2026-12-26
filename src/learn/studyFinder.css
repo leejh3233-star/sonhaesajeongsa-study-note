@@ -1,0 +1,11 @@
+.sf-range{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;padding-top:.6em}
+.sn-reader .sf-range button{flex:1 0 auto;min-height:44px;border-radius:10px;background:var(--surface2);color:var(--text);padding:9px 10px;font-weight:700;line-height:1.5;font-size:max(15px,.92em)}
+.sn-reader .sf-range button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.sf-extra{padding:12px 0}
+.sf-extra label{display:flex;gap:9px;align-items:center;color:var(--text);min-height:46px;font-weight:730}
+.sn-reader .sf-extra input[type=checkbox]{width:22px;height:22px;flex:none;margin:0;accent-color:var(--accent)}
+.sn-reader .sf-extra small{display:block;font-size:max(15px,.9em);color:var(--dim);line-height:1.6}
+.sn-reader .sf-paper{display:flex;flex-direction:column;gap:4px;padding:14px 2px;border-block-end:1px solid var(--border);width:100%;text-align:left;line-height:1.6;color:var(--text);font-size:var(--read-body)}
+.sn-reader .sf-why,.sn-reader .sf-paper>span{display:block;font-size:max(15px,.9em);color:var(--dim);line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.sn-reader p.sf-why{margin:.25em 0 1em}
+.sf-why>b{font-weight:750;color:var(--accent)}

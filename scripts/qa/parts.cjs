@@ -1,0 +1,47 @@
+// 번호, 부품 이름, 그림 선택, 새로고침, 출처와 좌우 잘림
+const {session,withBrowser,fit}=require('./local-study.cjs')
+const assert=require('node:assert/strict')
+withBrowser(async browser=>{
+ for(const width of [320,390,1000]){
+  const {p,shot,close,read}=await session(browser,{track:'차량',width,book:'read:E4',theme:width===320?'dark':'light',max:width!==390})
+  const view=p.locator('details.vb')
+  await view.locator(':scope > summary').click()
+  const pick=view.locator('select')
+  assert.equal(await pick.inputValue(),'corner')
+  const names=new Set()
+  for(const k of ['fuel','cool','corner','power','outside']){
+   await pick.selectOption(k)
+   const pins=view.locator('.vb-picture button'),buttons=view.locator('.vb-parts button')
+   assert.equal(await pins.count(),3)
+   const touch=await pins.evaluateAll(ns=>ns.map(b=>b.getBoundingClientRect()).map(x=>[x.x,x.y,x.width,x.height]))
+   for(const [i,[x,y,w,h]]of touch.entries()){
+    assert.ok(w>=44&&h>=44)
+    assert(!touch.some(([u,v],j)=>i!==j&&Math.abs(u-x)<43&&Math.abs(v-y)<43),'번호 겹침')
+    await pins.nth(i).click()
+    const part=await buttons.nth(i).innerText()
+    assert.equal(await buttons.nth(i).getAttribute('aria-pressed'),'true')
+    const detail=view.locator('.vb-detail')
+    assert.equal((await detail.locator('h4').innerText()).replace(/\s/g,''),part.replace(/\s/g,''))
+    assert.equal(await detail.locator('dd').count(),3)
+    names.add(part)
+    const src=view.locator('.sn-source')
+    await src.locator('summary').click()
+    assert.ok(await src.locator('a').count())
+    assert.ok(await src.locator('a').evaluateAll(as=>as.every(a=>a.href.startsWith('https://'))))
+    await fit(view,'부품과 자료 '+part)
+    await src.locator('summary').click()
+    if(i===1||k==='outside'&&i===0)await shot(view.locator('.vb-open'),'car-'+k+'-'+width)
+    await buttons.nth((i+1)%3).click()
+    assert.equal(await pins.nth((i+1)%3).getAttribute('aria-pressed'),'true')
+   }
+  }
+  assert.equal(names.size,15)
+  assert.deepEqual(await read('read:map-part:E4'),['outside',0])
+  await p.reload()
+  await view.locator('.vb-open').waitFor()
+  assert.equal(await pick.inputValue(),'outside')
+  assert.match(await view.locator('.vb-detail').innerText(),/앞 펜더/)
+  await close()
+  console.log('PASS',width,'구조도 5, 부품',names.size,'위치·기능·증상, 선택 복원')
+ }
+}).catch(e=>{console.error(e);process.exitCode=1})
