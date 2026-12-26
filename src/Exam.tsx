@@ -728,7 +728,7 @@ export function Exam({
             </div>
             {masked&&saved!==null&&<button className="qe-more" type="button" onClick={()=>reveal(current.id)}>지난 답과 해설 보기</button>}
             {(currentTerms.length>0||(!ungraded&&choiceGuide(current.stem)))&&<details
-              key={current.id} className="qe-help" onToggle={e=>{if(!e.currentTarget.open)setSpot(undefined)}}>
+              key={(focused?'reading-terms:':'terms:')+current.id} className="qe-help" onToggle={e=>{if(!e.currentTarget.open)setSpot(undefined)}}>
               <summary>{currentTerms.length?'용어 뜻':''}{!ungraded&&choiceGuide(current.stem)?(currentTerms.length?' · ':'')+'풀이 힌트':''}</summary>
               {!!currentTerms.length&&<div>
                 <label>궁금한 용어
@@ -770,7 +770,7 @@ export function Exam({
             {currentPicked !== null && !matchesStatus(status, currentCorrect) && (
               <p className="mt-2 text-sm text-[var(--dim)]">방금 푼 문제의 해설이에요. 다른 문제로 이동하면 이 문항은 목록에서 빠져요.</p>
             )}
-            {currentPicked!==null&&<NextReview key={current.id} id={current.id}/>}
+            {currentPicked!==null&&<NextReview key={'review:'+current.id} id={current.id}/>}
             {(ungraded || currentPicked!==null || currentBreakdown) && <FirstLesson id={current.id} picked={currentPicked??undefined} />}
             {review && (currentBreakdown || currentPicked!==null) && <RuleNote note={review}/>}
             {!ungraded&&focused&&!pendingIds.has(current.id)&&<button className="qe-more" type="button" aria-expanded={showAI} onClick={()=>setShowAI(!showAI)}>{showAI?'추가 풀이 접기':storedBreakdown?'저장된 AI 풀이 보기':'AI 추가 풀이 열기'}</button>}

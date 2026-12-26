@@ -2,7 +2,8 @@ const {withBrowser,session,fit}=require('./local-study.cjs')
 const assert=require('node:assert/strict')
 const full=process.argv.includes('full')
 async function verify(browser,width,max,theme){
- const {p,read,shot,close}=await session(browser,{track:'공통',width,max,theme,tab:'exam',entries:{'exam:open-term':'boheomryo'}})
+ const {p,read,shot,close}=await session(browser,{track:'공통',width,max,theme,tab:'exam',entries:{'exam:open-term':'boheomryo',
+  'store:exam-attempts':[{questionId:'49-보험업법-1',picked:1,correct:0,attempts:1}]}})
  const view=p.locator('section[aria-label="기출 분해"]')
  const paper=view.locator('.qe-paper')
  const button=(item,name)=>item.getByRole('button',{name,exact:true})
@@ -15,6 +16,11 @@ async function verify(browser,width,max,theme){
  await shot(view.locator('.qe-top'),'quiet-'+width)
  await fit(paper,'문제 너비')
  const help=paper.locator('.qe-help')
+ // 과거 응답을 불러오며 복습일 영역과 용어 선택란이 함께 렌더링될 때도 하나만 남아야 한다.
+ await button(paper,'지난 답과 해설 보기').waitFor()
+ assert.equal(await help.count(),1,'저장한 답이 있는 문제의 도움말은 한 개')
+ assert.equal(await help.locator('select').count(),1)
+ assert.equal(await paper.locator('.qe-option[data-result],.basicLesson').count(),0)
  assert.equal(await paper.locator('mark').count(),0)
  assert.equal(await paper.locator('.qe-choices .qe-option').count(),4)
  assert.ok(!(await help.locator('select').isVisible()))
@@ -36,8 +42,11 @@ async function verify(browser,width,max,theme){
  await p.waitForFunction(()=>!document.querySelector('.qe-paper mark'))
  await button(paper,'보기 1번 고르기').click()
  await paper.locator('.basicLesson').waitFor()
- assert.ok(await paper.locator('[data-result=wrong]').count())
- assert.ok(await paper.locator('[data-result=right]').count())
+ assert.equal(await help.count(),1)
+ assert.equal(await help.locator('select').count(),1)
+ assert.equal(await paper.locator('[data-result=wrong]').count(),1)
+ assert.equal(await paper.locator('[data-result=right]').count(),1)
+ assert.equal((await read('store:exam-attempts')).find(t=>t.questionId==='49-보험업법-1').attempts,2)
  assert.ok(await nav.evaluate(n=>n.compareDocumentPosition(document.querySelector('.qe-paper .basicLesson'))&4))
  await button(nav,'다음 문제 →').click()
  await view.locator('[data-exam-question="49-보험업법-2"]').waitFor()
@@ -68,7 +77,7 @@ async function verify(browser,width,max,theme){
      const controls=[...root.querySelectorAll('button:not(.qe-option),a,select,[role=button]')].filter(el=>
       el.checkVisibility()&&el.getClientRects().length&&(el.closest('.qe-choices,.qe-help,.qe-stem')||!!(firstInput.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_PRECEDING)))
      chips+=controls.length
-     if(marks||chips||root.querySelector('.qe-help[open]')||choices.length!==4)throw Error(id+' 강조 '+marks+' 보기 '+choices.length+' 노출 요소 '+controls.map(el=>el.outerHTML.slice(0,110)).join(' '))
+     if(marks||chips||root.querySelector('.qe-help[open]')||root.querySelectorAll('.qe-help').length>1||root.querySelectorAll('.qe-help select').length>1||choices.length!==4)throw Error(id+' 강조 '+marks+' 보기 '+choices.length+' 노출 요소 '+controls.map(el=>el.outerHTML.slice(0,110)).join(' '))
      if(root.querySelector('.qe-option[data-result]'))throw Error(id+' 기존 정오 노출')
      for(const el of [root,...root.querySelectorAll('.qe-stem,.qe-option,.qe-nav button,table,th,td,.qe-help summary')]){
       if(el.clientWidth&&el.scrollWidth>el.clientWidth+3)throw Error(id+' 가로 넘침 '+el.tagName+' '+el.className)
